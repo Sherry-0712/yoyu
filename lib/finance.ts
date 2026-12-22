@@ -21,6 +21,9 @@ export function sums(records: Rec[]) {
   return { ...o, net: o.income - o.expense };
 }
 
+/** 有記帳的日期（不含月初餘額、日期寫到別的月份的）。 */
+export const recordedDays = (records: Rec[]) => new Set(records.filter((r) => r.kind !== 'opening' && r.amount !== null && r.date && !r.dateMismatch).map((r) => r.date!));
+
 export function budgetRows(view: MonthView) {
   return view.budgets.map((b) => {
     let used = 0, excluded = 0;
@@ -68,4 +71,7 @@ export function today() {
 export const splitDate = (d: string) => { const [y, m, day] = d.split('-').map(Number); return { y, m, day }; };
 export const weekday = (d: string) => '日一二三四五六'[new Date(d + 'T00:00:00Z').getUTCDay()];
 export const shortDate = (d: string) => { const { m, day } = splitDate(d); return `${m}/${day}`; };
+export const longDate = (d: string) => { const { y, m, day } = splitDate(d); return `${y}/${m}/${day}`; };
 export function addDays(d: string, n: number) { return new Date(new Date(d + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10); }
+/** 月曆小格子用：一萬以上寫成 1.2萬。 */
+export const short = (n: number) => (Math.abs(n) >= 10000 ? `${Math.round(n / 1000) / 10}萬` : fmt(Math.round(n)));

@@ -18,16 +18,16 @@ export interface MonthView {
 }
 export interface Period { year: number; months: number[] }
 export interface MonthSum {
-  month: number; income: number; other: number; expense: number; categories: Record<string, number>; warnings: string[];
+  month: number; income: number; other: number; expense: number; categories: Record<string, number>; warnings: string[]; days?: number;
 }
 export interface YearView { year: number; months: MonthSum[] }
 
-export type Action = 'addRecord' | 'updateRecord' | 'deleteRecord' | 'setExcluded' | 'undo';
+export type Action = 'addRecord' | 'updateRecord' | 'deleteRecord' | 'setExcluded' | 'undo' | 'saveDiary';
 export interface Op {
   opId: string; action: Action; label: string; at: number;
   body: {
     year: number; month: number; id?: string; row?: number; record?: Draft; toYear?: number; toMonth?: number;
-    excluded?: boolean; targetOpId?: string;
+    excluded?: boolean; targetOpId?: string; key?: string; patch?: Patch | null;
   };
   state: 'wait' | 'sending' | 'failed' | 'conflict';
   /** 已經送出過、不確定 Google 那邊有沒有寫進去 */
@@ -35,3 +35,14 @@ export interface Op {
   current?: (Draft & { amount: number | null }) | null; currentId?: string | null;
 }
 export interface Done { opId: string; label: string; at: number; year: number; month: number; undone?: boolean }
+
+/* ── 手帳（存在「日日有餘_手帳資料」，和記帳試算表分開） ── */
+export type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
+export type Patch = { [k: string]: Json };
+export type Diary = Record<string, Patch>;
+export interface DayPage { mood?: string; event?: string; note?: string; stickers?: string[] }
+export interface Deposit { d: string; n: number; t?: string }
+export interface Wish {
+  name: string; target: number; due?: string; kind?: 'total' | 'month'; color?: number; at: string; done?: string;
+  deposits?: Record<string, Deposit>;
+}

@@ -1,6 +1,6 @@
 // 讓 App 沒有網路時也打得開。財務資料不經過這裡，只快取畫面檔案。
-const V = 'yoyu-v1';
-const PAGES = ['/', '/ledger', '/review', '/settings'];
+const V = 'yoyu-v3';
+const PAGES = ['/', '/ledger', '/calendar', '/review', '/wishes', '/world', '/settings'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(PAGES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

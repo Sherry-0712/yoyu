@@ -1,6 +1,7 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ASSETS, CATEGORY_COLOR } from '@/config/assets';
+import { CATEGORY_COLOR, POSES, type Pose } from '@/config/assets';
 import { useStore } from '@/lib/store';
 import { Icon } from './icons';
 
@@ -17,7 +18,7 @@ export function SyncState() {
     : wait ? ['wait', `同步中，還有 ${wait} 筆`]
     : loading ? ['wait', '更新中']
     : lastSync ? ['ok', `已同步 ${new Date(lastSync).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}`] : ['wait', '載入中'];
-  return <a href="/settings" className={`sync ${cls}`} role="status">{text}</a>;
+  return <Link href="/settings" className={`sync ${cls}`} role="status">{text}</Link>;
 }
 
 export function MonthSwitch() {
@@ -37,10 +38,9 @@ export function MonthSwitch() {
   );
 }
 
-/** 角色。正式圖放好之後只要改 config/assets.ts。 */
-export function Yuyu({ size = 150, bust }: { size?: number; bust?: boolean }) {
-  const a: { src: string; alt: string; placeholder: boolean } = bust ? ASSETS.yuyuBust : ASSETS.yuyuBase;
-  return <span className="yuyu" style={{ width: size }}><img src={a.src} alt={a.alt} width={size} />{a.placeholder && <small>佔位圖</small>}</span>;
+/** 柚柚。bust 只露出上半身。 */
+export function Yuyu({ size = 150, pose = 'stand', bust, src }: { size?: number; pose?: Pose; bust?: boolean; src?: string }) {
+  return <span className={bust ? 'yuyu bust' : 'yuyu'} style={bust ? { width: size, height: size * 1.18 } : { width: size }}><img src={src ?? POSES[pose]} alt="柚柚" width={size} /></span>;
 }
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -51,6 +51,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <div className="sheet-in">
         <div className="sheet-head"><button className="sq" aria-label="關閉" onClick={onClose}><Icon n="close" /></button><h2>{title}</h2><span className="sq ghost" /></div>
         {children}
+        <Toast />
       </div>
     </dialog>
   );
@@ -63,3 +64,15 @@ export function Notices() {
 }
 
 export function Empty({ children }: { children: ReactNode }) { return <div className="card empty">{children}</div>; }
+
+export function Toast() {
+  const { toast, notify } = useStore();
+  if (!toast) return null;
+  return <div className="toast" role="status"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { const u = toast.undo!; notify(null); u(); }}>復原</button>}</div>;
+}
+
+/** 前端已更新、但 Google 端還是舊程式時的提醒。 */
+export function OldScript() {
+  const { diaryOld } = useStore();
+  return diaryOld ? <p className="notice">Google 端的程式還是舊版，備註、貼紙和願望要更新後才能存。記帳不受影響。</p> : null;
+}

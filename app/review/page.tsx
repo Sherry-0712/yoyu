@@ -1,6 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { Empty, MonthSwitch, Notices, SyncState } from '@/components/ui';
+import { MonthDiary, YearDiary } from '@/components/ReviewDiary';
 import { budgetRows, fmt, splitDate, sums, today } from '@/lib/finance';
 import { useStore } from '@/lib/store';
 
@@ -40,6 +41,7 @@ export default function Review() {
           {src.length > 1 && <section className="card pad"><h2>收入來源</h2><Bars data={src} total={s.income} /></section>}
           {!!Object.keys(view.balances).length && <section className="card pad"><h2>帳戶餘額</h2><dl className="bal">{Object.entries(view.balances).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{fmt(v)}</dd></div>)}</dl><p className="fine">由試算表計算{ops.length ? '，同步完成後更新' : ''}。</p></section>}
         </div>}
+        <MonthDiary />
       </>}
       <h2 className="year-title">{year} 年</h2>
       {!yv ? <p className="fine">載入全年資料中，第一次需要幾秒</p> : <div className="grid">
@@ -50,6 +52,7 @@ export default function Review() {
         <section className="card pad"><h2>全年明細</h2><table><thead><tr><th>月份</th><th>收入</th><th>支出</th><th>結餘</th></tr></thead>
           <tbody>{months.map((m) => <tr key={m.month}><th scope="row">{m.month} 月</th><td>{fmt(m.income)}</td><td>{fmt(m.expense)}</td><td>{fmt(m.income - m.expense)}</td></tr>)}</tbody>
           <tfoot><tr><th scope="row">合計</th><td>{fmt(all.i)}</td><td>{fmt(all.e)}</td><td>{fmt(all.i - all.e)}</td></tr></tfoot></table>{!!all.x && <p className="fine">另有其他入帳 {fmt(all.x)}</p>}</section>
+        <YearDiary yv={yv} />
       </div>}
     </div>
   );

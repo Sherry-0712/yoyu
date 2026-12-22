@@ -16,12 +16,12 @@ const FALLBACK = {
 };
 const remember = { get: (k: string) => { try { return localStorage.getItem('yoyu:last:' + k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem('yoyu:last:' + k, v); } catch { /* 無妨 */ } } };
 
-export function EntrySheet({ editing, start = 'expense', onClose }: { editing?: Rec; start?: 'expense' | 'income'; onClose: () => void }) {
+export function EntrySheet({ editing, start = 'expense', on, onClose }: { editing?: Rec; start?: 'expense' | 'income'; on?: string; onClose: () => void }) {
   const { view, save } = useStore();
   const opt = view?.options ?? FALLBACK;
   const [kind, setKind] = useState<Kind>(editing ? (editing.kind === 'expense' ? 'expense' : editing.kind === 'other' ? 'other' : 'income') : start);
   const [amount, setAmount] = useState(editing?.amount != null ? String(editing.amount) : '');
-  const [date, setDate] = useState(editing?.date ?? today());
+  const [date, setDate] = useState(editing?.date ?? on ?? today());
   const [item, setItem] = useState(editing?.item ?? '');
   const [note, setNote] = useState(editing?.note ?? '');
   const accounts = kind === 'expense' ? opt.expenseAccounts : opt.incomeAccounts;

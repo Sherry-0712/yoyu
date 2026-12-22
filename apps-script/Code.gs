@@ -6,6 +6,8 @@
  *
  * 這支程式只會寫入「收入、可動用、支出」三個資料區的 A–F 欄，
  * 寫入前會確認目標不是公式，寫入後會核對統計，對不上就復原。
+ *
+ * 月曆的備註、貼紙和願望存在另一份「日日有餘_手帳資料」，不會寫進記帳試算表。
  */
 
 var TEST_FOLDER = '日日有餘_測試';
@@ -51,6 +53,7 @@ function dailyBackup() {
   listYearFiles_(true).forEach(function (f) {
     DriveApp.getFileById(f.id).makeCopy(stamp + ' ' + f.name, target);
   });
+  DriveApp.getFileById(dataBook_().getId()).makeCopy(stamp + ' ' + DATA_FILE, target);
   var limit = Date.now() - BACKUP_DAYS * 86400000;
   var files = target.getFiles();
   while (files.hasNext()) {
@@ -99,13 +102,14 @@ function doPost(e) {
 function dispatch_(req) {
   switch (req.action) {
     case 'bootstrap': return bootstrap_(req);
-    case 'getMonth': return getMonth_(req);
+    case 'getMonth': return withDiary_(req, getMonth_(req));
     case 'getYear': return getYear_(req);
     case 'addRecord': return write_(req, addRecord_);
     case 'updateRecord': return write_(req, updateRecord_);
     case 'deleteRecord': return write_(req, deleteRecord_);
     case 'undo': return write_(req, undo_);
     case 'setExcluded': return write_(req, setExcluded_);
+    case 'saveDiary': return saveDiary_(req);
   }
   fail_('BAD_REQUEST', '不支援的動作');
 }
@@ -195,12 +199,15 @@ function parse_(ctx) {
     !expTitle ? '「○月支出」' : !expHead ? '支出標題列' : !stat ? '「餘額」' : '';
   if (lost) fail_('LAYOUT', ctx.month + ' 月分頁找不到' + lost + '，為了安全先停止讀寫。');
 
-  // 支出的安全範圍：所有統計公式都涵蓋到的列
-  var start = expHead + 1, end = stat - 1;
+  // 支出的範圍：以「總額」公式算到的列為準。其他公式如果比較短，下面會提醒
+  var start = expHead + 1, end = stat - 1, group = '', spans = [];
   for (var r = stat; r <= n; r++) {
+    if (T(r, 2)) group = T(r, 2);
     var re = /\b[A-Z]+(\d+):[A-Z]+(\d+)/g, m;
-    while ((m = re.exec(fx[r - 1][4]))) {
-      if (+m[1] >= expHead) { start = Math.max(start, +m[1]); end = Math.min(end, +m[2]); }
+    while ((m = re.exec(fx[r - 1][4].replace(/\$/g, '')))) {
+      if (+m[1] < expHead) continue;
+      spans.push({ label: T(r, 4), first: +m[1], last: +m[2] });
+      if (group === '總額') { start = Math.max(start, +m[1]); end = Math.min(end, +m[2]); }
     }
   }
 
@@ -243,6 +250,12 @@ function parse_(ctx) {
   for (r = p.expense.last + 1; r < stat; r++) if (T(r, 2) || toAmount_(val[r - 1][4]) !== null) {
     p.warnings.push('第 ' + r + ' 列在統計公式的範圍外，試算表和 App 都沒有算到');
   }
+  // 分類等公式的範圍比總額短：App 照總額讀，但提醒試算表那幾格會少算
+  var short = {};
+  spans.forEach(function (s) {
+    if (p.records.some(function (x) { return x.section === 'expense' && x.amount !== null && (x.row < s.first || x.row > s.last); })) short[s.label] = 1;
+  });
+  if (Object.keys(short).length) p.warnings.push('試算表的「' + Object.keys(short).join('、') + '」公式沒有涵蓋全部支出，那幾格的數字會偏少。App 的數字是完整的');
   if (monthOf_(T(1, 1).replace('收入', '')) && monthOf_(T(1, 1).replace('收入', '')) !== ctx.month) {
     p.warnings.push('分頁名稱是 ' + ctx.month + ' 月，但表內標題寫「' + T(1, 1) + '」');
   }
@@ -322,6 +335,13 @@ function sums_(records) {
   return o;
 }
 
+/** 有記帳的天數（不含月初餘額）。 */
+function days_(records) {
+  var seen = {};
+  records.forEach(function (r) { if (r.kind !== 'opening' && r.amount !== null && r.date && !r.dateMismatch) seen[r.date] = 1; });
+  return Object.keys(seen).length;
+}
+
 function periods_(fresh) {
   return listYearFiles_(fresh).map(function (f) {
     return {
@@ -335,7 +355,7 @@ function periods_(fresh) {
 function bootstrap_(req) {
   var periods = periods_(!!req.fresh);
   var has = function (y, m) { return periods.some(function (p) { return p.year === y && p.months.indexOf(m) >= 0; }); };
-  return { periods: periods, month: has(req.year, req.month) ? getMonth_(req) : null };
+  return withDiary_(req, { periods: periods, month: has(req.year, req.month) ? getMonth_(req) : null });
 }
 
 function getMonth_(req) {
@@ -353,11 +373,11 @@ function readYear_(f) {
     try {
       var p = parse_({ ss: ss, sheet: sheet, year: f.year, month: m });
       var s = sums_(p.records), st = stats_(p);
-      months.push({ month: m, income: s.income, other: s.other, expense: s.expense, categories: s.categories,
+      months.push({ month: m, income: s.income, other: s.other, expense: s.expense, categories: s.categories, days: days_(p.records),
         sheetExpense: st.cash + st.card, warnings: p.warnings });
     } catch (err) {
       if (err.code !== 'LAYOUT') throw err;
-      months.push({ month: m, income: 0, other: 0, expense: 0, categories: {}, sheetExpense: 0, warnings: [err.message] });
+      months.push({ month: m, income: 0, other: 0, expense: 0, categories: {}, days: 0, sheetExpense: 0, warnings: [err.message] });
     }
   });
   months.sort(function (a, b) { return a.month - b.month; });
@@ -755,4 +775,78 @@ function putExclusion_(year, month, id, on) {
     return;
   }
   if (on) sh.getRange(n + 1, 1, 1, 2).setValues([[key, id]]);
+}
+
+/* ───────────── 手帳：備註、貼紙、回顧、願望 ─────────────
+ * 分頁「diary」一列一個項目：key、內容（JSON）、更新時間。
+ *   day:2026-12-22   某一天的心情、事件、備註、貼紙
+ *   month:2026-12    月回顧的一句話      year:2026  年回顧的一句話
+ *   wish:編號        一個願望和存入紀錄   meta:stickers  已收集的貼紙
+ *   meta:game        柚柚的經驗值、衣服、成就   meta:room   房間佈置
+ */
+
+var DIARY_KEY = /^(day:20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])|month:20\d{2}-(0[1-9]|1[0-2])|year:20\d{2}|wish:[\w-]{8,64}|meta:(stickers|game|room))$/;
+
+function diarySheet_() {
+  var ss = dataBook_(), sh = ss.getSheetByName('diary');
+  if (sh) return sh;
+  try { sh = ss.insertSheet('diary'); } catch (e) { return ss.getSheetByName('diary'); } // 兩台裝置同時第一次開啟
+  sh.getRange(1, 1, 1, 3).setValues([['key', 'data', 'updated']]);
+  sh.getRange(1, 1, sh.getMaxRows(), 3).setNumberFormat('@');
+  return sh;
+}
+
+function diaryRows_(sh) {
+  var n = sh.getLastRow();
+  return n < 2 ? [] : sh.getRange(2, 1, n - 1, 2).getValues();
+}
+
+/** 新版 App 會帶 diaryRev；內容沒變就只回版本。 */
+function withDiary_(req, out) {
+  if (req.diaryRev === undefined) return out;
+  var rows = diaryRows_(diarySheet_()), rev = hash_(JSON.stringify(rows)), items = {};
+  if (req.diaryRev === rev) { out.diary = { rev: rev }; return out; }
+  rows.forEach(function (v) { if (v[0]) try { items[v[0]] = JSON.parse(v[1]); } catch (e) { /* 被手動改壞的列略過，不影響其他天 */ } });
+  out.diary = { rev: rev, items: items };
+  return out;
+}
+
+/** 只改有送來的欄位，所以手機和電腦分別改不同欄位時不會互相蓋掉。重送同一次結果相同。 */
+function saveDiary_(req) {
+  var key = String(req.key || ''), patch = req.patch;
+  if (!DIARY_KEY.test(key)) fail_('BAD_REQUEST', '手帳項目不正確');
+  if (patch !== null && !isMap_(patch)) fail_('BAD_REQUEST', '手帳內容不正確');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) fail_('BUSY', '試算表正在處理另一筆，請稍候');
+  try {
+    var sh = diarySheet_(), rows = diaryRows_(sh), at = -1;
+    for (var i = 0; i < rows.length; i++) if (rows[i][0] === key) { at = i + 2; break; }
+    var old = {};
+    if (at > 0) try { old = JSON.parse(rows[at - 2][1]); } catch (e) { fail_('DIARY', '手帳資料這一格的格式不正確：' + key); }
+    var next = patch === null ? null : merge_(old, patch);
+    if (!next || !Object.keys(next).length) { if (at > 0) sh.deleteRow(at); return { id: null, warning: null, months: [], key: key, item: null }; }
+    var text = JSON.stringify(next);
+    if (text.length > 45000) fail_('TOO_LONG', '這個項目的內容太多，存不下了');
+    var time = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
+    var cell = sh.getRange(at > 0 ? at : rows.length + 2, 1, 1, 3);
+    cell.setNumberFormat('@'); cell.setValues([[key, text, time]]);
+    SpreadsheetApp.flush();
+    return { id: null, warning: null, months: [], key: key, item: next };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function isMap_(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+
+/** 值是 null 就刪掉該欄；值是物件就往下一層合併；其他直接取代。 */
+function merge_(old, patch) {
+  var out = {};
+  Object.keys(old).forEach(function (k) { out[k] = old[k]; });
+  Object.keys(patch).forEach(function (k) {
+    var v = patch[k];
+    if (isMap_(v)) { v = merge_(isMap_(out[k]) ? out[k] : {}, v); if (!Object.keys(v).length) v = null; }
+    if (v === null) delete out[k]; else out[k] = v;
+  });
+  return out;
 }
