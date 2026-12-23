@@ -38,6 +38,14 @@ export function MonthSwitch() {
   );
 }
 
+/** 在新分頁打開目前這個月的 Google 試算表。 */
+export function SheetLink({ className, children }: { className: string; children: ReactNode }) {
+  const { year, month, periods } = useStore();
+  const p = periods.find((x) => x.year === year), gid = p?.gids?.[month];
+  if (!p?.id || gid === undefined) return null;
+  return <a className={className} href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(p.id)}/edit?gid=${gid}#gid=${gid}`} target="_blank" rel="noopener noreferrer">{children}</a>;
+}
+
 /** 柚柚。bust 只露出上半身。 */
 export function Yuyu({ size = 150, pose = 'stand', bust, src }: { size?: number; pose?: Pose; bust?: boolean; src?: string }) {
   return <span className={bust ? 'yuyu bust' : 'yuyu'} style={bust ? { width: size, height: size * 1.18 } : { width: size }}><img src={src ?? POSES[pose]} alt="柚柚" width={size} /></span>;

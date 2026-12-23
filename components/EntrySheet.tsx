@@ -1,10 +1,11 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CATEGORY_COLOR } from '@/config/assets';
 import { SRC_OPENING, SRC_OTHER, today } from '@/lib/finance';
 import { useStore } from '@/lib/store';
 import type { Draft, Rec, Section } from '@/lib/types';
 import { Icon } from './icons';
+import { PLAN_CARD, PlanAsk, planToday } from './PlanAsk';
 import { Sheet } from './ui';
 
 type Kind = 'expense' | 'income' | 'other';
@@ -32,6 +33,11 @@ export function EntrySheet({ editing, start = 'expense', on, onClose }: { editin
   const category = cats.includes(cat) || (editing && kind !== 'other' && cat === editing.category) ? cat : cats[0];
   const account = accounts.includes(acct) || (editing && acct === editing.account && acct) ? acct : (remember.get(kind) && accounts.includes(remember.get(kind)!) ? remember.get(kind)! : accounts[0]);
   const locked = !!editing?.formula;
+  // 記今天的支出、而且一打開就帶入這張卡：當天還沒回答過才問。自己選到這張卡：只要今天還沒切就問。
+  const [ask, setAsk] = useState(false);
+  const preset = !editing && kind === 'expense' && account === PLAN_CARD && date === today();
+  useEffect(() => { if (preset && !planToday()) setAsk(true); }, [preset]);
+  const pickAcct = (a: string) => { setAcct(a); if (kind === 'expense' && a === PLAN_CARD && planToday() !== 'yes') setAsk(true); };
 
   const press = (k: string) => { setMsg(''); setAmount((a) => (k === 'del' ? a.slice(0, -1) : (a + k).replace(/^0+(?=\d)/, '').slice(0, 8))); };
   const submit = () => {
@@ -57,7 +63,7 @@ export function EntrySheet({ editing, start = 'expense', on, onClose }: { editin
         </div>}
         <div className="card fields">
           <label><span>日期</span><input type="date" required value={date} min="2020-01-01" max="2099-12-31" onChange={(e) => setDate(e.target.value)} /></label>
-          <label><span>{kind === 'expense' ? '付款' : '入帳'}</span><select value={account} onChange={(e) => setAcct(e.target.value)}>{[...new Set([account, ...accounts])].filter(Boolean).map((a) => <option key={a}>{a}</option>)}</select></label>
+          <label><span>{kind === 'expense' ? '付款' : '入帳'}</span><select value={account} onChange={(e) => pickAcct(e.target.value)}>{[...new Set([account, ...accounts])].filter(Boolean).map((a) => <option key={a}>{a}</option>)}</select></label>
           <label><span>品項</span><input value={item} maxLength={80} placeholder={kind === 'other' ? '誰給的、什麼原因' : category} onChange={(e) => setItem(e.target.value)} /></label>
           <label><span>備註</span><input value={note} maxLength={200} placeholder="店家或想記的事，可不填" onChange={(e) => setNote(e.target.value)} /></label>
         </div>
@@ -65,6 +71,7 @@ export function EntrySheet({ editing, start = 'expense', on, onClose }: { editin
         <p className="msg" role="alert">{msg}</p>
         <button className="btn big">{editing ? '儲存修改' : '儲存'}</button>
       </form>
+      {ask && <PlanAsk onDone={() => setAsk(false)} />}
     </Sheet>
   );
 }

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { RecordRow } from '@/components/RecordRow';
 import { RecordSheet } from '@/components/RecordSheet';
-import { Empty, MonthSwitch, Notices, SyncState } from '@/components/ui';
+import { Empty, MonthSwitch, Notices, SheetLink, SyncState } from '@/components/ui';
 import { fmt, newestFirst, shortDate, sums, weekday } from '@/lib/finance';
 import { useStore } from '@/lib/store';
 import type { Rec } from '@/lib/types';
@@ -25,7 +25,7 @@ export default function Ledger() {
   const exists = periods.some((p) => p.year === year && p.months.includes(month));
   return (
     <div className="page">
-      <header className="head"><h1>我的記帳本</h1></header>
+      <header className="head"><h1>我的記帳本</h1><SheetLink className="btn line small as">開 {month} 月試算表</SheetLink></header>
       <SyncState /><MonthSwitch /><Notices />
       <div className="tools">
         <input type="search" aria-label="搜尋紀錄" placeholder="搜尋品項、店家、金額" value={q} onChange={(e) => setQ(e.target.value)} />

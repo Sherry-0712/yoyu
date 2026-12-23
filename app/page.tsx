@@ -5,7 +5,7 @@ import { markOpen } from '@/components/BookCover';
 import { RecordRow } from '@/components/RecordRow';
 import { RecordSheet } from '@/components/RecordSheet';
 import { openAdd } from '@/components/Shell';
-import { Empty, Notices, SyncState, Yuyu } from '@/components/ui';
+import { Empty, Notices, SheetLink, SyncState, Yuyu } from '@/components/ui';
 import { stampOf, THEMES } from '@/config/themes';
 import { addDays, fmt, newestFirst, splitDate, sums, today, weekday } from '@/lib/finance';
 import { dayOf, savedIn, wishesOf } from '@/lib/diary';
@@ -16,7 +16,7 @@ import type { Rec } from '@/lib/types';
 const hello = (h: number) => (h < 5 ? '夜深了，早點休息' : h < 11 ? '早安，慢慢來就好' : h < 17 ? '午安，慢慢來就好' : h < 22 ? '晚安，今天辛苦了' : '夜深了，早點休息');
 
 export default function Home() {
-  const { view, year, month, periods, go, error, diary } = useStore();
+  const { view, year, month, periods, go, error, diary, ops } = useStore();
   const [open, setOpen] = useState<Rec | null>(null);
   const d = today(), t = splitDate(d), theme = THEMES[t.m];
   // 首頁固定看今天所在的月份
@@ -48,6 +48,9 @@ export default function Home() {
           {!!s?.other && <p className="fine">另有其他入帳 {fmt(s.other)}，不算進結餘</p>}
         </div>
       </section>
+      {!!view && !!Object.keys(view.balances).length && <section className="card purse"><h2>目前餘額</h2>
+        <dl>{Object.entries(view.balances).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v < 0 ? 'c-out' : undefined}>{fmt(v)}</dd></div>)}</dl>
+        {!!ops.length && <p className="fine">還有 {ops.length} 筆沒同步，同步後會更新餘額。</p>}</section>}
       <section className="card weekbox"><span>這週記了 {n} 天</span><div className="dots">{week.map((x) => <i key={x} className={spent.has(x) ? 'on' : x > d ? 'later' : ''} title={x}><span>{weekday(x)}</span></i>)}</div></section>
       <div className="two tiles">
         <Link href="/calendar" className="card" onClick={() => markOpen(t.y, t.m)}><small>今天的小記</small><span>{page.note || page.event || '寫一句話、貼張貼紙'}</span></Link>
@@ -58,6 +61,7 @@ export default function Home() {
         {view && !recent.length && <Empty><b>{month} 月還是空白頁</b><span>按「記一筆」寫下第一筆。</span></Empty>}
         {!view && !error && <p className="fine">載入中</p>}
       </section>
+      <SheetLink className="to-sync show">打開 {month} 月的 Google 試算表</SheetLink>
       <Link href="/settings" className="to-sync">同步、復原與登出</Link>
       {open && <RecordSheet rec={open} onClose={() => setOpen(null)} />}
     </div>

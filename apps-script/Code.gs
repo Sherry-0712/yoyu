@@ -344,11 +344,10 @@ function days_(records) {
 
 function periods_(fresh) {
   return listYearFiles_(fresh).map(function (f) {
-    return {
-      year: f.year,
-      months: SpreadsheetApp.openById(f.id).getSheets().map(function (s) { return monthOf_(s.getName()); })
-        .filter(Boolean).sort(function (a, b) { return a - b; })
-    };
+    // gids：每個月分頁的編號，App 用來直接打開試算表的那一頁
+    var gids = {};
+    SpreadsheetApp.openById(f.id).getSheets().forEach(function (s) { var m = monthOf_(s.getName()); if (m && gids[m] === undefined) gids[m] = s.getSheetId(); });
+    return { year: f.year, months: Object.keys(gids).map(Number).sort(function (a, b) { return a - b; }), id: f.id, gids: gids };
   });
 }
 

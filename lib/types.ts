@@ -16,7 +16,8 @@ export interface MonthView {
   year: number; month: number; records: Rec[]; balances: Record<string, number>; budgets: Budget[];
   sheetExpense: number; options: Options; warnings: string[]; rev: string;
 }
-export interface Period { year: number; months: number[] }
+/** id、gids（月份 → 分頁編號）用來打開試算表；Google 端是舊版時沒有這兩個 */
+export interface Period { year: number; months: number[]; id?: string; gids?: Record<string, number> }
 export interface MonthSum {
   month: number; income: number; other: number; expense: number; categories: Record<string, number>; warnings: string[]; days?: number;
 }
