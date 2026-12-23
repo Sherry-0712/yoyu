@@ -28,7 +28,7 @@ p{margin:0}
 .page{max-width:560px;margin:0 auto;padding:calc(22px + env(safe-area-inset-top)) 16px 120px;display:flex;flex-direction:column;gap:14px}
 .page section>h2{margin-bottom:8px}
 .head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}.head p{font-size:14px;color:var(--soft)}
-.stamp{flex:none;width:66px;height:66px;border-radius:50%;border:2px dashed;display:flex;flex-direction:column;align-items:center;justify-content:center;font:13px/1.25 var(--round);transform:rotate(8deg);background:var(--paper)}
+.stamp{flex:none;width:78px;height:78px;transform:rotate(8deg);margin:-8px 0 -8px}
 .sync{align-self:flex-start;font-size:13px;display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-16px 0 -8px;color:var(--pine)}
 .sync::before{content:'';width:8px;height:8px;border-radius:50%;background:#7F9C78}
 .sync.wait{color:var(--caramel)}.sync.wait::before{background:none;border:2px solid}.sync.bad{color:var(--berry);font-weight:700}.sync.bad::before{background:var(--berry)}
@@ -109,7 +109,18 @@ body:has(dialog[open]) .shell>.toast{display:none}
 .events{list-style:none;margin:0;padding:0}.events li{display:flex;gap:12px;padding:6px 0;border-top:1px dashed var(--tea);overflow-wrap:anywhere}.events li span{color:var(--soft);min-width:44px}
 .note{padding:8px 0;border-top:1px dashed var(--tea)}.note b{font:400 15px var(--round)}.note p{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer;color:var(--berry);min-height:44px;display:flex;align-items:center}
 
-.cover{border:4px solid #fff;outline:1px solid var(--line);border-radius:6px;object-fit:cover;transform:rotate(4deg);margin-bottom:-14px}.book-cover{width:100%;aspect-ratio:16/9;object-fit:cover;object-position:50% 78%;border-radius:12px}
+
+.binder{position:relative;overflow-x:clip;padding:8px 0 12px;margin:-4px 0 0}.cal-wrap:focus{outline:none}.tap{margin-top:16px}
+.bookcover{display:block;width:min(100% - 14px,430px,calc((100dvh - 250px)*.75));min-width:264px;aspect-ratio:3/4;margin:0 auto;padding:0;border:0;background:none;perspective:1700px;position:relative;opacity:1!important}
+.bookcover::before{content:'';position:absolute;inset:5px -7px -7px 4px;border-radius:6px 14px 14px 6px;background:repeating-linear-gradient(90deg,#FFFDF8 0 2px,#EADCCB 2px 3px);border:1px solid var(--tea);box-shadow:0 10px 22px rgba(102,84,74,.2)}
+.leaf{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:0 50%;transition:transform .25s}.front,.back{position:absolute;inset:0;border-radius:6px 14px 14px 6px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--tea)}
+.front{background:var(--tint)}.front>img{width:100%;height:100%;object-fit:cover;display:block}.front::after{content:'';position:absolute;inset:0 auto 0 0;width:22px;background:linear-gradient(90deg,var(--deep),var(--deep) 14px,rgba(102,84,74,.28) 14px,transparent);opacity:.85}.back{transform:rotateY(180deg);background:var(--tint)}
+.label{position:absolute;left:36px;top:22px;display:flex;align-items:center;gap:10px;background:#FFFDF8;border:1px solid var(--tea);outline:3px solid #FFFDF8;border-radius:4px;padding:8px 10px 8px 14px;text-align:left;color:var(--deep);box-shadow:0 2px 6px rgba(102,84,74,.16)}.label.tall{flex-direction:column;align-items:flex-start;gap:6px;padding:8px 12px 10px}.label small,.label b,.label em{display:block;font-family:var(--round);font-weight:400;font-style:normal;line-height:1.25}.label small{font-size:14px}.label b{font-size:30px}.label em{font-size:15px}.label img{width:70px;height:70px;transform:rotate(8deg)}
+@media (hover:hover){.bookcover:not(:disabled):hover .leaf{transform:rotateY(-14deg)}}
+.bookcover.open,.bookcover.close{position:absolute;z-index:3;top:8px;left:0;right:0;pointer-events:none}.bookcover.open{animation:gone .95s ease-in forwards}.open .leaf{animation:turn .95s ease-in-out forwards}.open::before{animation:page .5s ease-out forwards}.close .leaf{animation:turn .7s ease-in-out reverse forwards}.close::before{animation:page .7s ease-in reverse forwards}.open~.cal-wrap{animation:appear .5s ease-out}.close~.cal-wrap{animation:appear .6s ease-in reverse forwards}
+@keyframes turn{to{transform:rotateY(-172deg)}}@keyframes gone{75%{opacity:1}to{opacity:0}}@keyframes page{to{opacity:0}}@keyframes appear{from{opacity:0}}
+.page .btn.line.as{display:grid;place-content:center;text-align:center}
+.book-cover{width:100%;aspect-ratio:16/9;object-fit:cover;object-position:50% 78%;border-radius:12px}
 
 .prog{display:block;height:14px;border-radius:7px;overflow:hidden;background:#EEE9F6}.prog i{display:block;height:100%;border-radius:7px;background:#A996C9}
 .wish{padding:16px;display:grid;gap:6px}.wish h2{overflow-wrap:anywhere;margin:0!important}.wish .line .fine{white-space:nowrap}.wish b{font:400 27px/1.3 var(--round)}.wish-act{display:flex;justify-content:flex-end;gap:8px;align-items:center}.wish-act .link{margin-right:auto}
@@ -125,6 +136,7 @@ body:has(dialog[open]) .shell>.toast{display:none}
 .thing{position:absolute;transform:translate(-50%,-100%);border:0;background:none;padding:0;line-height:0}.thing img{width:100%;height:auto;pointer-events:none}.thing.me img{height:100%;width:auto;max-width:none}
 .editing{outline:2px dashed var(--berry)}.editing .thing:focus-visible{outline:none}.editing .thing{touch-action:none;cursor:grab}.editing .thing[aria-pressed=true]{filter:drop-shadow(0 0 1px var(--berry)) drop-shadow(0 0 2px var(--berry)) drop-shadow(0 0 3px var(--berry))}
 .say{position:absolute;z-index:2000;left:50%;top:3.500%;transform:translateX(-50%);width:max-content;max-width:84%;background:#fff;border:1px solid var(--line);border-radius:16px;padding:9px 14px;text-align:center}
+@keyframes swing{from{rotate:-4deg}to{rotate:4deg}}.thing.me{touch-action:none;cursor:grab;transition:top .22s ease-in}.thing.me.held{cursor:grabbing;transition:none}.held img{transform-origin:50% 0;animation:swing .5s ease-in-out infinite alternate;filter:drop-shadow(0 10px 6px rgba(102,84,74,.28))}
 .hop{animation:hop .45s ease-out}@keyframes hop{35%{translate:0 -7%}70%{translate:0 0}85%{translate:0 -2%}}
 .side{display:flex;flex-direction:column;gap:14px}
 .tray{padding:12px 14px;display:grid;gap:10px}.tray-top{display:flex;align-items:center;gap:8px}.tray-top p{flex:1}.tray-top b{font:400 17px var(--round);color:var(--ink)}

@@ -10,7 +10,7 @@ export interface Game {
   /** 每個月記帳、寫手帳的最多天數。只會增加，刪掉紀錄也不會扣。 */
   days?: Nums; pages?: Nums; weeks?: Nums; once?: Dates; badge?: Dates; own?: Dates; gift?: Dates;
 }
-export interface Spot { x: number; y: number; f?: boolean }
+export interface Spot { x: number; y: number; f?: boolean; /** 轉成側面 */ s?: boolean }
 export interface Room { items?: Record<string, Spot>; wall?: string; floor?: string; me?: Spot }
 export const gameOf = (d: Diary) => (d['meta:game'] ?? {}) as Game;
 export const roomOf = (d: Diary) => (d['meta:room'] ?? {}) as unknown as Room;

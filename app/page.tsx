@@ -1,11 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { markOpen } from '@/components/BookCover';
 import { RecordRow } from '@/components/RecordRow';
 import { RecordSheet } from '@/components/RecordSheet';
 import { openAdd } from '@/components/Shell';
 import { Empty, Notices, SyncState, Yuyu } from '@/components/ui';
-import { THEMES } from '@/config/themes';
+import { stampOf, THEMES } from '@/config/themes';
 import { addDays, fmt, newestFirst, splitDate, sums, today, weekday } from '@/lib/finance';
 import { dayOf, savedIn, wishesOf } from '@/lib/diary';
 import { gameOf, levelOf, nameOf, wearing, xpOf } from '@/lib/game';
@@ -34,7 +35,7 @@ export default function Home() {
   return (
     <div className="page home">
       <header className="head"><div><p>{t.y} 年 {t.m} 月 {t.day} 日　星期{weekday(d)}</p><h1>{hello(Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Taipei' }).format(new Date())))}</h1></div>
-        <span className="stamp" style={{ color: theme.deep, borderColor: theme.deep }}><span>{theme.name.slice(0, -2)}</span><span>{theme.name.slice(-2)}</span></span></header>
+        <img className="stamp" src={stampOf(t.m)} alt={`${t.m} 月主題：${theme.name}`} width={78} height={78} /></header>
       <SyncState />
       <Notices />
       <section className="card diary">
@@ -49,7 +50,7 @@ export default function Home() {
       </section>
       <section className="card weekbox"><span>這週記了 {n} 天</span><div className="dots">{week.map((x) => <i key={x} className={spent.has(x) ? 'on' : x > d ? 'later' : ''} title={x}><span>{weekday(x)}</span></i>)}</div></section>
       <div className="two tiles">
-        <Link href="/calendar" className="card"><small>今天的小記</small><span>{page.note || page.event || '寫一句話、貼張貼紙'}</span></Link>
+        <Link href="/calendar" className="card" onClick={() => markOpen(t.y, t.m)}><small>今天的小記</small><span>{page.note || page.event || '寫一句話、貼張貼紙'}</span></Link>
         <Link href="/wishes" className="card"><small>{wish ? wish.name : '願望清單'}</small>{got ? <><span>{got.full ? '達成了' : `${got.pct}%`}</span><i className="prog"><i style={{ width: `${got.pct}%` }} /></i></> : <span>許一個願望</span>}</Link>
       </div>
       <section className="recent"><div className="line"><h2>最近幾筆</h2><Link href="/ledger">全部紀錄</Link></div>

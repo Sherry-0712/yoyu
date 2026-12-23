@@ -12,8 +12,14 @@ export const ITEM: Record<string, Item> = Object.fromEntries(ITEMS.map((x) => [x
 /** 第一次擺出來的位置（占房間寬、高的百分比） */
 export const SPOT: Record<string, [number, number]> = {
   bed: [34, 79], rug: [58, 96], desk: [70, 76], chair: [74, 87], lamp: [89, 79], shelf: [50, 73], '01_kotatsu': [36, 95], '01_stove': [13, 91],
-  '02_cushion': [24, 88], '02_showcase': [62, 73], '03_vase': [88, 74], '03_picnic': [44, 97], '04_stand': [66, 73], '12_tree': [84, 83], '12_gifts': [80, 95],
+  '02_cushion': [24, 88], '02_showcase': [62, 73], '03_vase': [88, 74], '03_picnic': [44, 97], '04_stand': [66, 73], '04_toolbox': [28, 94], '05_mat': [44, 97], '05_basket': [80, 92], '06_umbrellas': [12, 90], '06_espresso': [84, 85],
+  '07_deckchair': [72, 82], '07_shell': [20, 95], '08_goldfish': [82, 90], '08_lanterns': [24, 43], '09_oillight': [87, 92], '09_tent': [66, 78],
+  '10_jack': [78, 95], '10_magicshelf': [70, 73], '11_books': [85, 94], '11_sofa': [66, 80], '12_tree': [84, 83], '12_gifts': [80, 95],
 };
+
+/** 有側面圖的家具可以轉向：數字是側面的寬度（占房間寬度的百分比）。圖放在 public/assets/room/side/。 */
+const SIDES: Record<string, number> = { bed: 36, desk: 30, chair: 21, shelf: 15.5, '02_showcase': 23, '04_stand': 26, '10_magicshelf': 17, '11_sofa': 39 };
+export const sideOf = (id: string) => (SIDES[id] ? { img: `/assets/room/side/${id}.webp`, w: SIDES[id] } : null);
 
 export interface Outfit { id: string; name: string; month?: number; stand: string; play: string; how: string }
 const base = '/assets/character/base/yuyu_';

@@ -7,7 +7,7 @@ import { Icon } from '@/components/icons';
 import { RoomView, useRoom } from '@/components/Room';
 import { OldScript, Sheet, SyncState } from '@/components/ui';
 import { STICKERS } from '@/config/stickers';
-import { BADGES, FLOORS, ITEM, ITEMS, OUTFITS, SPOT, WALLS, XP_RULES } from '@/config/world';
+import { BADGES, FLOORS, ITEM, ITEMS, OUTFITS, sideOf, SPOT, WALLS, XP_RULES } from '@/config/world';
 import { gotStickers } from '@/lib/diary';
 import { longDate, splitDate, today } from '@/lib/finance';
 import { gameOf, giftsLeft, levelOf, nameOf, ownedItems, ownedOutfits, stats, wearing, xpOf } from '@/lib/game';
@@ -36,9 +36,9 @@ export default function World() {
         <span className="line"><b>{name}　Lv. {L.lv}</b><small>{L.now} / {L.need}</small></span><span className="prog"><i style={{ width: `${(L.now / L.need) * 100}%` }} /></span></button>
       <RoomView edit={edit} outfit={now} picked={picked} pick={pick} />
       <div className="side">{edit ? <section className="card tray">
-        <div className="tray-top"><p className="fine">{picked ? <b>{picked === 'me' ? name : ITEM[picked]?.name}</b> : '拖曳可以移動，點一下可以翻面或收起來。'}</p>
+        <div className="tray-top"><p className="fine">{picked ? <b>{picked === 'me' ? name : ITEM[picked]?.name}</b> : '拖曳可以移動，點一下可以轉向、翻面或收起來。'}</p>
           {picked && (picked === 'me' ? <button className="link" onClick={() => save({ me: { ...(room.me ?? { x: 62, y: 91 }), f: !room.me?.f } })}>翻面</button>
-            : sel && <><button className="link" onClick={() => put(picked, { ...sel, f: !sel.f })}>翻面</button><button className="link" onClick={() => toggle(picked)}>收起來</button></>)}
+            : sel && <>{sideOf(picked) && <button className="link" onClick={() => put(picked, { ...sel, s: !sel.s })}>轉向</button>}<button className="link" onClick={() => put(picked, { ...sel, f: !sel.f })}>翻面</button><button className="link" onClick={() => toggle(picked)}>收起來</button></>)}
           <button className="btn small" onClick={() => { setEdit(false); pick(null); }}>完成</button></div>
         <div className="seg" role="group" aria-label="佈置項目">{([['items', '家具'], ['wall', '壁紙'], ['floor', '地板']] as const).map(([k, t]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{t}</button>)}</div>
         {tab === 'items' ? <div className="shelf">{[...ITEMS].sort((a, b) => +mine.has(b.id) - +mine.has(a.id)).map((i) => mine.has(i.id)

@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { BookCover, useBook } from '@/components/BookCover';
 import { CalendarImage } from '@/components/CalendarImage';
 import { DayPanel } from '@/components/DayPanel';
 import { Stk, StickerSheet } from '@/components/diary';
@@ -17,7 +18,7 @@ export default function Calendar() {
   const { view, year, month, diary, error, loading, periods } = useStore();
   const now = today(), theme = THEMES[month];
   const [pick, setPick] = useState<string | null>(now), [book, setBook] = useState(false), [pic, setPic] = useState(false);
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null), inside = useRef<HTMLDivElement>(null), cover = useBook(year, month);
   useEffect(() => {
     const b = document.body.style; b.setProperty('--paper', theme.paper); b.setProperty('--dot', theme.soft);
     return () => { b.removeProperty('--paper'); b.removeProperty('--dot'); };
@@ -29,9 +30,11 @@ export default function Calendar() {
   const missing = !!periods.length && !periods.some((p) => p.year === year && p.months.includes(month));
   return (
     <div className="page wide cal-page">
-      <header className="head"><div><p style={{ color: theme.deep }}>{theme.name}手帳</p><h1>我的生活月曆</h1></div>{theme.art?.cover && <img className="cover" src={theme.art.cover} alt="" width={66} height={88} />}</header>
+      <header className="head"><div><p style={{ color: theme.deep }}>{theme.name}手帳</p><h1>我的生活月曆</h1></div>{cover.open && !cover.moving && <button className="btn line small" onClick={() => { scrollTo(0, 0); cover.turnTo('close'); }}>合上手帳</button>}</header>
       <SyncState /><MonthSwitch /><OldScript /><Notices />
-      <div className="cal-wrap">
+      <div className="binder">
+      {(!cover.open || cover.moving) && <BookCover year={year} month={month} moving={cover.moving} onOpen={() => { cover.turnTo('open'); setTimeout(() => inside.current?.focus({ preventScroll: true }), 30); }} />}
+      {(cover.open || cover.moving) && <div className="cal-wrap" ref={inside} tabIndex={-1}>
         <div className="cal-left">
           <section className="card cal" style={{ borderColor: theme.soft }}><i className="tape" style={{ background: theme.soft }} />
             <div className="cal-week" aria-hidden="true">{[...'日一二三四五六'].map((w) => <span key={w}>{w}</span>)}</div>
@@ -56,6 +59,8 @@ export default function Calendar() {
           <div className="two"><button className="btn line" onClick={() => setBook(true)}>貼紙本 {owned(gotStickers(diary)).length}/{STICKERS.length}</button><button className="btn line" onClick={() => setPic(true)}>存成圖片</button></div>
         </div>
         <div ref={panel} className="cal-right">{sel ? <DayPanel key={sel} date={sel} /> : <Empty><b>點一天看看</b><span>可以看當天的紀錄、寫小記、貼貼紙。</span></Empty>}</div>
+      </div>}
+      {!cover.open && !cover.moving && <p className="fine center tap">點一下封面，打開這個月的手帳</p>}
       </div>
       {book && <StickerSheet onClose={() => setBook(false)} />}
       {pic && <CalendarImage onClose={() => setPic(false)} />}

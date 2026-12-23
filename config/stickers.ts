@@ -1,7 +1,4 @@
-/**
- * 貼紙目錄。12 張基本貼紙是正式圖；其他月份和紀念貼紙先用程式畫的簡單圖示，正式圖好了之後，
- * 放進 public/assets/diary/stickers/，在該項加上 img: '/assets/diary/stickers/xxx.webp' 就會換掉。
- */
+/** 貼紙目錄：12 張基本貼紙、每個月 4 張，紀念貼紙用程式畫。 */
 export interface Sticker { id: string; name: string; how: string; free?: boolean; month?: number; days?: number; svg?: string; img?: string }
 
 const F = '一開始就有';
@@ -13,8 +10,7 @@ const base: Sticker[] = [
 ];
 const face = (y: number) => `<circle cx="20" cy="${y}" r="1.3" fill="#66544A" stroke="none"/><circle cx="28" cy="${y}" r="1.3" fill="#66544A" stroke="none"/><path d="M22 ${y + 3}q2 2 4 0" fill="none"/>`;
 const how = (month: number, days: number) => `在任何一年的 ${month} 月記帳滿 ${days} 天`;
-const M = (month: number, id: string, name: string, _theme: string, svg: string): Sticker => ({ id, name, month, days: 10, how: how(month, 10), svg });
-/** 收到當月貼紙組後用這個：一組 4 張，記帳滿 3、7、12、18 天各得一張。 */
+/** 每個月一組 4 張，記帳滿 3、7、12、18 天各得一張。 */
 const P = (month: number, dir: string, list: [string, string][]): Sticker[] => list.map(([name, file], i) => ({
   id: `m${String(month).padStart(2, '0')}_${file}`, name, month, days: [3, 7, 12, 18][i], how: how(month, [3, 7, 12, 18][i]), img: `/assets/themes/monthly/${dir}/sticker_${file}.webp`,
 }));
@@ -22,14 +18,14 @@ const monthly: Sticker[] = [
   ...P(1, '01_snow', [['雪花', 'flake'], ['手套', 'mittens'], ['熱可可', 'cocoa'], ['圍巾', 'scarf']]),
   ...P(2, '02_strawberry', [['草莓', 'berry'], ['草莓蛋糕', 'cake'], ['愛心', 'heart'], ['杯子蛋糕', 'cupcake']]),
   ...P(3, '03_sakura', [['櫻花', 'flower'], ['三色糰子', 'dango'], ['賞花便當', 'bento'], ['抹茶', 'tea']]),
-  M(4, 'm04', '小雛菊', '春日花園', `<path d="M24 28v15M24 38q-8 0-9-6 8 0 9 6z" fill="#A9C7A0"/><g fill="#FFFDF8">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<ellipse cx="24" cy="9.500" rx="4" ry="6" transform="rotate(${a} 24 18)"/>`).join('')}</g><circle cx="24" cy="18" r="5" fill="#F7D266"/>`),
-  M(5, 'm05', '野餐籃', '午後野餐', `<path d="M12 21a12 13 0 0 1 24 0" fill="none"/><path d="M8 21h32l-3 19H11z" fill="#D9AE7C"/><path d="M8 21h32l-1 7-6-3-5 4-5-4-5 4-5-4-4 3z" fill="#F3A7A7"/>`),
-  M(6, 'm06', '雨傘', '雨天咖啡館', `<path d="M24 24v14q0 4 4 4t4-4" fill="none"/><path d="M6 25Q7 8 24 8t18 17q-4-4-9-1-4-4-9 0-5-4-9 0-5-3-9 1z" fill="#AEBBDB"/><path d="M24 8V5" fill="none"/>`),
-  M(7, 'm07', '冰淇淋', '夏日海邊', `<path d="M15 23h18l-9 20z" fill="#E8BC82"/><path d="M12 23a12 12 0 0 1 24 0q-3 4-6 0-3 4-6 0-3 4-6 0-3 4-6 0z" fill="#9ED3D4"/><circle cx="24" cy="9" r="3.500" fill="#E0707F"/>`),
-  M(8, 'm08', '祭典燈籠', '夏日祭典', `<path d="M24 4v5M24 39v5" fill="none"/><ellipse cx="24" cy="24" rx="14" ry="13" fill="#E58A7C"/><path d="M12 18q12 5 24 0M12 30q12-5 24 0" fill="none"/><rect x="17" y="8" width="14" height="4" rx="1" fill="#66544A"/><rect x="17" y="36" width="14" height="4" rx="1" fill="#66544A"/>`),
-  M(9, 'm09', '蘑菇', '森林旅行', `<path d="M18 26h12l2 13q0 3-8 3t-8-3z" fill="#FFF3DF"/><path d="M6 27Q7 8 24 8t18 19q-18 5-36 0z" fill="#CC8260"/><g fill="#FFF9F0" stroke="none"><circle cx="16" cy="19" r="3"/><circle cx="27" cy="14" r="2.500"/><circle cx="33" cy="22" r="3"/></g>`),
-  M(10, 'm10', '南瓜', '南瓜魔法屋', `<path d="M24 14q-1-6 4-8" fill="none"/><ellipse cx="14" cy="27" rx="9" ry="12" fill="#EFA35B"/><ellipse cx="34" cy="27" rx="9" ry="12" fill="#EFA35B"/><ellipse cx="24" cy="27" rx="9" ry="13" fill="#F4B26F"/>${face(26)}`),
-  M(11, 'm11', '咖啡和書', '暖暖咖啡時光', `<rect x="7" y="33" width="34" height="8" rx="2" fill="#B98C68"/><path d="M12 37h24" fill="none" stroke="#FFF3DF"/><path d="M32 19h3a4 4 0 0 1 0 8h-3" fill="none"/><path d="M12 16h20v9a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8z" fill="#FFF3DF"/><path d="M18 12q-3-3 0-6M25 12q-3-3 0-6" fill="none"/>`),
+  ...P(4, '04_garden', [['小雛菊', 'daisy'], ['蝴蝶', 'butterfly'], ['澆水壺', 'wateringcan'], ['小盆栽', 'sprout']]),
+  ...P(5, '05_picnic', [['野餐籃', 'basket'], ['三明治', 'sandwich'], ['檸檬水', 'lemonade'], ['蘋果', 'apple']]),
+  ...P(6, '06_rain', [['雨傘', 'umbrella'], ['水滴', 'drops'], ['拿鐵', 'latte'], ['下雨的雲', 'cloud']]),
+  ...P(7, '07_sea', [['霜淇淋', 'softcream'], ['貝殼', 'shell'], ['海浪', 'wave'], ['海星', 'starfish']]),
+  ...P(8, '08_matsuri', [['燈籠', 'lantern'], ['煙火', 'fireworks'], ['團扇', 'fan'], ['蘋果糖', 'candyapple']]),
+  ...P(9, '09_forest', [['蘑菇', 'mushroom'], ['葉子', 'leaf'], ['松果', 'pinecone'], ['露營燈', 'light']]),
+  ...P(10, '10_pumpkin', [['笑臉南瓜', 'pumpkin'], ['小幽靈', 'ghost'], ['魔女帽', 'hat'], ['星星', 'star']]),
+  ...P(11, '11_coffee', [['咖啡', 'coffee'], ['翻開的書', 'book'], ['楓葉', 'maple'], ['可頌', 'croissant']]),
   ...P(12, '12_xmas', [['聖誕樹', 'tree'], ['禮物盒', 'gifts'], ['雪人', 'snowman'], ['拐杖糖', 'cane']]),
 ];
 const special: Sticker[] = [

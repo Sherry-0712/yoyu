@@ -6,6 +6,7 @@ import { MOODS } from '@/config/stickers';
 import { fmt, keyOf, pad, recordedDays, shortDate, weekday } from '@/lib/finance';
 import { useStore } from '@/lib/store';
 import type { YearView } from '@/lib/types';
+import { markOpen } from './BookCover';
 import { AutoText, Mood, Stk } from './diary';
 
 type Days = ReturnType<typeof daysIn>;
@@ -33,7 +34,7 @@ export function MonthDiary() {
       {!!notes.length && <details><summary>看這個月的小記</summary>{notes.map((d) => <div key={d.date} className="note"><b>{shortDate(d.date)}</b><p>{d.note}</p></div>)}</details>}
       <h3>寫給這個月的自己</h3>
       <AutoText key={pre} rows={3} max={300} label={`寫給 ${month} 月的自己`} placeholder="這個月過得如何？下個月想怎麼過？" value={noteOf(diary, 'month:' + pre)} onSave={(v) => saveDiary('month:' + pre, { note: v || null }, `${month} 月的回顧`)} />
-      <Link href="/calendar">打開 {month} 月的月曆</Link>
+      <Link href="/calendar" onClick={() => markOpen(year, month)}>打開 {month} 月的月曆</Link>
     </section>
   );
 }
