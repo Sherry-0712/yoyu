@@ -1,6 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { Empty, MonthSwitch, Notices, SyncState } from '@/components/ui';
+import { OpeningLink } from '@/components/Opening';
 import { MonthDiary, YearDiary } from '@/components/ReviewDiary';
 import { budgetRows, fmt, splitDate, sums, today } from '@/lib/finance';
 import { useStore } from '@/lib/store';
@@ -39,7 +40,7 @@ export default function Review() {
           {!!cats.length && <section className="card pad"><h2>花在哪裡</h2><Bars data={cats} total={s.expense} /></section>}
           {!!view.budgets.length && <section className="card pad"><h2>預算</h2><div className="budgets">{budgetRows(view).map((b) => <div key={b.name}><div className="line"><span>{b.name}</span><span className={b.left < 0 ? 'c-over' : 'c-in'}>{b.left < 0 ? `比預算多 ${fmt(-b.left)}` : `還有 ${fmt(b.left)}`}</span></div><i><b className={b.left < 0 ? 'over' : ''} style={{ width: `${Math.min(100, Math.max(0, (b.used / b.limit) * 100))}%` }} /></i>{!!b.excluded && <small>另有 {fmt(b.excluded)} 不計入預算</small>}</div>)}</div></section>}
           {src.length > 1 && <section className="card pad"><h2>收入來源</h2><Bars data={src} total={s.income} /></section>}
-          {!!Object.keys(view.balances).length && <section className="card pad"><h2>帳戶餘額</h2><dl className="bal">{Object.entries(view.balances).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{fmt(v)}</dd></div>)}</dl><p className="fine">由試算表計算{ops.length ? '，同步完成後更新' : ''}。</p></section>}
+          {!!Object.keys(view.balances).length && <section className="card pad"><div className="line"><h2>帳戶餘額</h2><OpeningLink /></div><dl className="bal">{Object.entries(view.balances).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{fmt(v)}</dd></div>)}</dl><p className="fine">由試算表計算{ops.length ? '，同步完成後更新' : ''}。</p></section>}
         </div>}
         <MonthDiary />
       </>}

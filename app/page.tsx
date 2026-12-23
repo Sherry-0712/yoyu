@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { markOpen } from '@/components/BookCover';
+import { OpeningCard, OpeningLink } from '@/components/Opening';
 import { RecordRow } from '@/components/RecordRow';
 import { RecordSheet } from '@/components/RecordSheet';
 import { openAdd } from '@/components/Shell';
@@ -48,7 +49,8 @@ export default function Home() {
           {!!s?.other && <p className="fine">另有其他入帳 {fmt(s.other)}，不算進結餘</p>}
         </div>
       </section>
-      {!!view && !!Object.keys(view.balances).length && <section className="card purse"><h2>目前餘額</h2>
+      <OpeningCard />
+      {!!view && !!Object.keys(view.balances).length && <section className="card purse"><div className="line"><h2>目前餘額</h2><OpeningLink /></div>
         <dl>{Object.entries(view.balances).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v < 0 ? 'c-out' : undefined}>{fmt(v)}</dd></div>)}</dl>
         {!!ops.length && <p className="fine">還有 {ops.length} 筆沒同步，同步後會更新餘額。</p>}</section>}
       <section className="card weekbox"><span>這週記了 {n} 天</span><div className="dots">{week.map((x) => <i key={x} className={spent.has(x) ? 'on' : x > d ? 'later' : ''} title={x}><span>{weekday(x)}</span></i>)}</div></section>

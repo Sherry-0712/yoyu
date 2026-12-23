@@ -41,11 +41,12 @@ const toRec = (d: Draft, id: string, excluded = false, order = 0): Rec => ({
 
 /** 把還沒同步的操作先套在畫面上。 */
 export function withPending(view: MonthView, ops: Op[]): MonthView {
-  let records = view.records;
+  let records = view.records, opening = view.opening;
   for (const op of ops) {
     if (op.state === 'conflict') continue;
     const b = op.body, here = b.year === view.year && b.month === view.month;
     const ty = b.toYear ?? b.year, tm = b.toMonth ?? b.month, there = ty === view.year && tm === view.month;
+    if (op.action === 'setOpening' && here && op.state !== 'failed') opening = opening?.map((o) => { const c = b.opening!.find((x) => x.account === o.account); return c ? { ...o, amount: c.amount } : o; });
     if (op.action === 'addRecord' && here) records = [...records, toRec(b.record!, 'local:' + op.opId, false, records.length)];
     if (op.action === 'deleteRecord' && here) records = records.filter((r) => r.id !== b.id);
     if (op.action === 'setExcluded' && here) records = records.map((r) => (r.id === b.id ? { ...r, excluded: !!b.excluded, pending: true } : r));
@@ -56,7 +57,7 @@ export function withPending(view: MonthView, ops: Op[]): MonthView {
       else if (there) records = [...records, toRec(b.record!, b.id!, old?.excluded)];
     }
   }
-  return records === view.records ? view : { ...view, records };
+  return records === view.records && opening === view.opening ? view : { ...view, records, opening };
 }
 
 export const newestFirst = (a: Rec, b: Rec) => (b.date ?? '').localeCompare(a.date ?? '') || b.row - a.row;
@@ -64,6 +65,7 @@ export const newestFirst = (a: Rec, b: Rec) => (b.date ?? '').localeCompare(a.da
 export const fmt = (n: number) => (n < 0 ? '−' : '') + Math.abs(Math.round(n * 100) / 100).toLocaleString('en-US');
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const keyOf = (y: number, m: number) => `${y}-${pad(m)}`;
+export const prevMonth = (y: number, m: number) => (m === 1 ? { y: y - 1, m: 12 } : { y, m: m - 1 });
 export function today() {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   return p; // YYYY-MM-DD

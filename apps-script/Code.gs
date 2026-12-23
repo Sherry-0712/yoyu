@@ -109,6 +109,7 @@ function dispatch_(req) {
     case 'deleteRecord': return write_(req, deleteRecord_);
     case 'undo': return write_(req, undo_);
     case 'setExcluded': return write_(req, setExcluded_);
+    case 'setOpening': return write_(req, setOpening_);
     case 'saveDiary': return saveDiary_(req);
   }
   fail_('BAD_REQUEST', '不支援的動作');
@@ -314,7 +315,7 @@ function monthView_(ctx, p) {
       return { id: r.id, row: r.row, section: r.section, kind: r.kind, date: r.date, item: r.item, category: r.category,
         account: r.account, amount: r.amount, note: r.note, dateMismatch: r.dateMismatch, formula: r.formula, excluded: !!ex[r.id] };
     }),
-    balances: st.balances, budgets: st.budgets, sheetExpense: st.cash + st.card,
+    balances: st.balances, opening: openings_(p, st), budgets: st.budgets, sheetExpense: st.cash + st.card,
     options: options_(ctx, p), warnings: p.warnings
   };
   view.rev = hash_(JSON.stringify(view));
@@ -510,9 +511,62 @@ function undo_(req) {
   if (!op || op.state !== 'done') fail_('NOT_FOUND', '找不到可以復原的操作');
   var r = op.result, key = { year: r.toYear || r.year, month: r.toMonth || r.month };
   if (r.type === 'delete') return addRecord_({ year: r.year, month: r.month, record: r.before });
+  if (r.type === 'opening') return setOpening_({ year: r.year, month: r.month, opening: r.changes.map(function (c) { return { account: c.account, amount: c.was, was: c.amount }; }) });
   if (r.type === 'add') return deleteRecord_({ year: key.year, month: key.month, id: r.id });
   if (r.type === 'update') return updateRecord_({ year: key.year, month: key.month, id: r.id, record: r.before, toYear: r.year, toMonth: r.month });
   fail_('NOT_FOUND', '這個操作不能復原');
+}
+
+/** 這個月每個餘額帳戶的「上月餘額」。amount 是 null 代表還沒填；rows 是試算表裡有幾列。 */
+function openings_(p, st) {
+  return Object.keys(st.balances).map(function (name) {
+    var rows = openingRows_(p, name);
+    return { account: name, rows: rows.length, formula: rows.some(function (r) { return r.formula; }),
+      amount: rows.reduce(function (sum, r) { return r.amount === null ? sum : (sum || 0) + r.amount; }, null) };
+  });
+}
+function openingRows_(p, account) {
+  return p.records.filter(function (r) { return r.kind === 'opening' && r.account.toLowerCase() === String(account).toLowerCase(); });
+}
+
+/**
+ * 填入或修改「上月餘額」：只寫那幾列的金額格，不碰公式和其他列。
+ * was 是 App 當時看到的數字，和試算表現在的不同就不寫。先全部檢查完才開始寫。
+ */
+function setOpening_(req) {
+  var ctx = openMonth_(req.year, req.month), p = parse_(ctx), st = stats_(p), warning = null;
+  var list = Array.isArray(req.opening) ? req.opening.slice(0, 10) : [];
+  if (!list.length) fail_('BAD_REQUEST', '沒有要填的餘額');
+  var plan = [];
+  list.forEach(function (x) {
+    var name = Object.keys(st.balances).filter(function (k) { return k === x.account; })[0];
+    if (!name) fail_('BAD_REQUEST', '這個月沒有「' + String(x.account).slice(0, 40) + '」餘額');
+    var blank = x.amount === null, amount = blank ? null : Number(x.amount);
+    if (!blank && (typeof x.amount !== 'number' || !isFinite(amount) || Math.abs(amount) > 99999999)) fail_('BAD_REQUEST', '金額不正確');
+    var rows = openingRows_(p, name), now = rows.length ? rows[0].amount : null;
+    if (rows.length > 1) fail_('OPENING', '「' + name + '」有 ' + rows.length + ' 列上月餘額，請直接在試算表修改。');
+    if (now === amount) return;
+    if (rows.length && rows[0].formula) fail_('FORMULA', '「' + name + '」的上月餘額在試算表是計算式，請直接在試算表修改。');
+    if (now !== (x.was === undefined ? null : x.was)) fail_('OPENING', '「' + name + '」的上月餘額在試算表已經改過，請重新打開再填。');
+    plan.push({ account: name, amount: amount, was: now, row: rows.length ? rows[0].row : 0 });
+  });
+  // 先改已經有的列，最後才新增，列號才不會跑掉
+  plan.filter(function (c) { return c.row; }).forEach(function (c) { writeCell_(ctx.sheet, c.row, 5, c.amount); });
+  var now = stats_(parseAfter_(ctx));
+  if (now.errors > st.errors || !close_(now.cash + now.card, st.cash + st.card)) {
+    plan.forEach(function (c) { if (c.row) writeCell_(ctx.sheet, c.row, 5, c.was); });
+    SpreadsheetApp.flush();
+    fail_('VERIFY', '寫入後統計對不上，已經復原。');
+  }
+  plan.forEach(function (c) {
+    if (c.row && !close_(now.balances[c.account] - st.balances[c.account], (c.amount || 0) - (c.was || 0))) warning = '已寫入，但「' + c.account + '餘額」公式沒有包含上月餘額那一列，請在試算表確認。';
+  });
+  plan.filter(function (c) { return !c.row && c.amount !== null; }).forEach(function (c) {
+    var out = insert_(ctx, { section: 'available', date: ctx.year + '-' + pad_(ctx.month) + '-01', item: (c.account === '現金' ? '錢包' : c.account) + '餘額', category: SRC_OPENING, account: c.account, amount: c.amount, note: '' });
+    warning = out.warning || warning;
+  });
+  return { type: 'opening', year: ctx.year, month: ctx.month, warning: warning,
+    changes: plan.map(function (c) { return { account: c.account, amount: c.amount, was: c.was }; }) };
 }
 
 function setExcluded_(req) {
@@ -784,7 +838,7 @@ function putExclusion_(year, month, id, on) {
  *   meta:game        柚柚的經驗值、衣服、成就   meta:room   房間佈置
  */
 
-var DIARY_KEY = /^(day:20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])|month:20\d{2}-(0[1-9]|1[0-2])|year:20\d{2}|wish:[\w-]{8,64}|meta:(stickers|game|room))$/;
+var DIARY_KEY = /^(day:20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])|month:20\d{2}-(0[1-9]|1[0-2])|year:20\d{2}|wish:[\w-]{8,64}|meta:(stickers|game|room|opening))$/;
 
 function diarySheet_() {
   var ss = dataBook_(), sh = ss.getSheetByName('diary');

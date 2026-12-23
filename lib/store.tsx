@@ -1,7 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { combine, isMap, merge } from './diary';
-import type { Action, Diary, Done, Draft, MonthView, Op, Patch, Period, Rec, YearView } from './types';
+import type { Action, Diary, Done, Draft, MonthView, Op, OpeningChange, Patch, Period, Rec, YearView } from './types';
 import { keyOf, recordedDays, splitDate, sums, today, withPending } from './finance';
 
 /* 所有資料與同步都在這裡。畫面只讀這個 store，不直接連 Google。 */
@@ -33,6 +33,9 @@ interface Store {
   go(y: number, m: number): void; step(n: number): void; canStep(n: number): boolean;
   refresh(): Promise<void>; loadYear(y: number): Promise<void>; yearView(y: number): YearView | null;
   save(draft: Draft, editing?: Rec): string | null; remove(r: Rec): string | null; exclude(r: Rec, on: boolean): void;
+  /** 其他月份的內容（不切換畫面）；還沒載入過就先給 null */
+  peek(y: number, m: number): MonthView | null; fetchMonth(y: number, m: number): Promise<boolean>;
+  saveOpening(changes: OpeningChange[]): void;
   undo(opId: string): void; retry(opId: string): void; discard(opId: string): void; keepMine(opId: string): void;
   /** 目前載入過的月份裡，所有有記帳的日期 */
   recorded: Set<string>; allYears: YearView[];
@@ -100,6 +103,19 @@ export function Provider({ children }: { children: ReactNode }) {
       setError(null); setOnline(true);
     } catch (e) { fail(e); } finally { setLoading(false); }
   }, [fail, set, takeDiary]);
+
+  const fetchMonth = useCallback(async (y: number, m: number) => {
+    try {
+      for (let i = 0; i < 8; i++) {
+        const at = seq.current;
+        const v = await api<MonthView & { unchanged?: boolean }>('getMonth', { year: y, month: m, rev: ref.current.months[keyOf(y, m)]?.rev });
+        // 讀取途中有寫入，這份可能是舊的，等一下重讀
+        if (at === seq.current) { if (!v.unchanged) set((s) => ({ ...s, months: { ...s.months, [keyOf(y, m)]: v } })); return true; }
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+    } catch (e) { fail(e); }
+    return false;
+  }, [fail, set]);
 
   const loadYear = useCallback(async (y: number) => {
     const at = seq.current;
@@ -240,6 +256,11 @@ export function Provider({ children }: { children: ReactNode }) {
         const id = push('deleteRecord', `刪除 ${r.item || r.category} ${(r.amount ?? 0).toLocaleString('en-US')}`, { year: cur.y, month: cur.m, id: r.id, row: r.row });
         setToast({ text: '刪掉了', undo: () => undo(id) }); return null;
       },
+      peek: (y, m) => { const v = saved.months[keyOf(y, m)]; return v ? withPending(v, saved.ops) : null; }, fetchMonth,
+      saveOpening: (changes) => {
+        const id = push('setOpening', `${cur.m} 月的上月餘額`, { year: cur.y, month: cur.m, opening: changes });
+        setToast({ text: '存好了', undo: () => undo(id) });
+      },
       exclude: (r, on) => { push('setExcluded', '預算標記', { year: cur.y, month: cur.m, id: r.id, row: r.row, excluded: on }); },
       undo,
       retry: (id) => { patchOp(id, { state: 'wait', tries: 0, nextAt: 0, error: undefined }); setTimeout(pump, 0); },
@@ -255,7 +276,7 @@ export function Provider({ children }: { children: ReactNode }) {
       notify: setToast,
       logout: async () => { await fetch('/api/auth', { method: 'DELETE' }).catch(() => {}); try { localStorage.removeItem(KEY); } catch { /* 無妨 */ } location.href = '/login'; },
     };
-  }, [saved, recorded, diary, diaryOld, saveDiary, cur, ready, online, loading, needLogin, error, toast, go, load, loadYear, patchOp, pump, push, set]);
+  }, [saved, recorded, diary, diaryOld, saveDiary, cur, ready, online, loading, needLogin, error, toast, go, load, loadYear, fetchMonth, patchOp, pump, push, set]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }

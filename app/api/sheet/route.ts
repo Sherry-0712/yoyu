@@ -3,8 +3,8 @@ import { COOKIE, sameOrigin, valid } from '@/lib/auth';
 
 export const maxDuration = 60;
 
-const ACTIONS = new Set(['bootstrap', 'getMonth', 'getYear', 'addRecord', 'updateRecord', 'deleteRecord', 'undo', 'setExcluded', 'saveDiary']);
-const FIELDS = ['opId', 'year', 'month', 'toYear', 'toMonth', 'id', 'row', 'rev', 'record', 'excluded', 'targetOpId', 'fresh', 'key', 'patch', 'diaryRev'];
+const ACTIONS = new Set(['bootstrap', 'getMonth', 'getYear', 'addRecord', 'updateRecord', 'deleteRecord', 'undo', 'setExcluded', 'setOpening', 'saveDiary']);
+const FIELDS = ['opId', 'year', 'month', 'toYear', 'toMonth', 'id', 'row', 'rev', 'record', 'excluded', 'opening', 'targetOpId', 'fresh', 'key', 'patch', 'diaryRev'];
 const no = (code: string, message: string, status: number) => NextResponse.json({ ok: false, code, message }, { status });
 
 export async function POST(req: NextRequest) {
