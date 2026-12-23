@@ -1,6 +1,6 @@
 {
   "name": "yoyu",
-  "version": "0.8.0",
+  "version": "0.9.1",
   "private": true,
   "scripts": { "dev": "next dev", "build": "next build", "start": "next start" },
   "engines": { "node": ">=20.9" },

@@ -35,7 +35,7 @@ interface Store {
   save(draft: Draft, editing?: Rec): string | null; remove(r: Rec): string | null; exclude(r: Rec, on: boolean): void;
   /** 其他月份的內容（不切換畫面）；還沒載入過就先給 null */
   peek(y: number, m: number): MonthView | null; fetchMonth(y: number, m: number): Promise<boolean>;
-  saveOpening(changes: OpeningChange[]): void;
+  saveOpening(changes: OpeningChange[]): void; createMonth(y: number, m: number): void;
   undo(opId: string): void; retry(opId: string): void; discard(opId: string): void; keepMine(opId: string): void;
   /** 目前載入過的月份裡，所有有記帳的日期 */
   recorded: Set<string>; allYears: YearView[];
@@ -91,12 +91,12 @@ export function Provider({ children }: { children: ReactNode }) {
         const has = b.periods.some((p) => p.year === y && p.months.includes(m));
         if (!has) {
           const last = b.periods.filter((p) => p.months.length).at(-1);
-          if (last && first) setCur({ y: last.year, m: last.months.at(-1)! });
+          if (last && first) { const lm = last.months.at(-1)!; setCur({ y: last.year, m: lm }); setTimeout(() => load(last.year, lm), 0); }
         }
       } else if (ref.current.periods.some((p) => p.year === y && p.months.includes(m))) {
         const { diary, ...v } = await api<MonthView & { unchanged?: boolean } & DiaryPart>('getMonth', { year: y, month: m, rev: ref.current.months[keyOf(y, m)]?.rev, diaryRev: ref.current.diaryRev ?? '' });
-        // 讀取途中如果有寫入，這份就是舊的，不採用
-        if (at !== seq.current) return;
+        // 讀取途中如果有寫入，這份就是舊的，不採用；還沒有內容可看的月份，等一下重讀
+        if (at !== seq.current) { if (!ref.current.months[keyOf(y, m)]) setTimeout(() => { if (curRef.current.y === y && curRef.current.m === m) load(y, m); }, 1200); return; }
         set((s) => ({ ...s, lastSync: Date.now(), months: v.unchanged ? s.months : { ...s.months, [keyOf(y, m)]: v } }));
         takeDiary(diary);
       }
@@ -131,7 +131,7 @@ export function Provider({ children }: { children: ReactNode }) {
     busy.current = true; seq.current++;
     patchOp(op.opId, { state: 'sending', sent: true });
     try {
-      const r = await api<{ id: string | null; warning: string | null; months: MonthView[]; key?: string; item?: Patch | null }>(op.action, { ...op.body, opId: op.opId });
+      const r = await api<{ id: string | null; warning: string | null; months: MonthView[]; periods?: Period[]; key?: string; item?: Patch | null }>(op.action, { ...op.body, opId: op.opId });
       set((s) => {
         const months = { ...s.months };
         for (const v of r.months) months[keyOf(v.year, v.month)] = v;
@@ -141,8 +141,8 @@ export function Provider({ children }: { children: ReactNode }) {
         let done = s.done, { diary, diaryRev } = s;
         if (r.key) { diary = { ...diary }; if (r.item) diary[r.key] = r.item; else delete diary[r.key]; diaryRev = ''; }
         if (op.action === 'undo') done = done.map((d) => (d.opId === op.body.targetOpId ? { ...d, undone: true } : d));
-        else if (op.action !== 'setExcluded' && op.action !== 'saveDiary') done = [{ opId: op.opId, label: op.label, at: Date.now(), year: op.body.toYear ?? op.body.year, month: op.body.toMonth ?? op.body.month }, ...done].slice(0, 30);
-        return { ...s, months, ops, done, diary, diaryRev, lastSync: Date.now() };
+        else if (op.action !== 'setExcluded' && op.action !== 'saveDiary' && op.action !== 'createMonth') done = [{ opId: op.opId, label: op.label, at: Date.now(), year: op.body.toYear ?? op.body.year, month: op.body.toMonth ?? op.body.month }, ...done].slice(0, 30);
+        return { ...s, periods: r.periods ?? s.periods, months, ops, done, diary, diaryRev, lastSync: Date.now() };
       });
       if (r.warning) setError(r.warning);
       setOnline(true);
@@ -238,7 +238,7 @@ export function Provider({ children }: { children: ReactNode }) {
         // 只改內容、沒改日期：留在原本的分頁
         const stay = !!editing && editing.date === d.date;
         const y = stay ? cur.y : t.y, m = stay ? cur.m : t.m;
-        if (!has(y, m)) return `試算表還沒有 ${y} 年「${m}月」分頁，請先建立再記這天。`;
+        if (!has(y, m)) return `試算表還沒有 ${y} 年「${m}月」分頁。到了那個月，首頁會出現「建立」按鈕；也可以先在試算表複製一頁。`;
         const own = editing && local(editing.id);
         if (own) {
           if (own.sent) return '這筆正在同步，等幾秒再改。';
@@ -261,6 +261,7 @@ export function Provider({ children }: { children: ReactNode }) {
         const id = push('setOpening', `${cur.m} 月的上月餘額`, { year: cur.y, month: cur.m, opening: changes });
         setToast({ text: '存好了', undo: () => undo(id) });
       },
+      createMonth: (y, m) => { if (!ref.current.ops.some((o) => o.action === 'createMonth')) push('createMonth', `建立 ${y} 年 ${m} 月分頁`, { year: y, month: m }); },
       exclude: (r, on) => { push('setExcluded', '預算標記', { year: cur.y, month: cur.m, id: r.id, row: r.row, excluded: on }); },
       undo,
       retry: (id) => { patchOp(id, { state: 'wait', tries: 0, nextAt: 0, error: undefined }); setTimeout(pump, 0); },

@@ -28,7 +28,7 @@ export interface MonthSum {
 }
 export interface YearView { year: number; months: MonthSum[] }
 
-export type Action = 'addRecord' | 'updateRecord' | 'deleteRecord' | 'setExcluded' | 'setOpening' | 'undo' | 'saveDiary';
+export type Action = 'addRecord' | 'updateRecord' | 'deleteRecord' | 'setExcluded' | 'setOpening' | 'createMonth' | 'undo' | 'saveDiary';
 export interface Op {
   opId: string; action: Action; label: string; at: number;
   body: {

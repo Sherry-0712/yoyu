@@ -110,6 +110,7 @@ function dispatch_(req) {
     case 'undo': return write_(req, undo_);
     case 'setExcluded': return write_(req, setExcluded_);
     case 'setOpening': return write_(req, setOpening_);
+    case 'createMonth': return write_(req, createMonth_);
     case 'saveDiary': return saveDiary_(req);
   }
   fail_('BAD_REQUEST', '不支援的動作');
@@ -443,7 +444,9 @@ function freshResult_(res) {
     var ctx = openMonth_(k[0], k[1]);
     views.push(monthView_(ctx, parse_(ctx)));
   });
-  return { id: res.id || null, warning: res.warning || null, months: views };
+  var out = { id: res.id || null, warning: res.warning || null, months: views };
+  if (res.type === 'create') out.periods = periods_(false);
+  return out;
 }
 
 function addRecord_(req) {
@@ -568,6 +571,76 @@ function setOpening_(req) {
   return { type: 'opening', year: ctx.year, month: ctx.month, warning: warning,
     changes: plan.map(function (c) { return { account: c.account, amount: c.amount, was: c.was }; }) };
 }
+
+/**
+ * 建立新月份：複製同一年裡最近的一個月，清掉紀錄，留下公式、下拉選單和版面。
+ * 先用暫時的名稱做，全部檢查過才改成「2月」；中途出錯就刪掉，不會留下半成品，也不會動到原本的月份。
+ */
+var MAKING = '建立中（可刪除）';
+function createMonth_(req) {
+  var year = req.year, month = req.month;
+  if (!(month >= 1 && month <= 12 && month % 1 === 0)) fail_('BAD_REQUEST', '月份不正確');
+  var ss = SpreadsheetApp.openById(yearFile_(year).id), done = { type: 'create', year: year, month: month };
+  var tabs = ss.getSheets().map(function (s) { return { sheet: s, m: monthOf_(s.getName()) }; });
+  if (tabs.some(function (t) { return t.m === month; })) return done;
+  var from = tabs.filter(function (t) { return t.m && t.m < month; }).sort(function (a, b) { return b.m - a.m; })[0];
+  if (!from) fail_('NO_SOURCE', year + ' 年沒有更早的月份可以複製，請在試算表建立。');
+  var old = ss.getSheetByName(MAKING);
+  if (old) ss.deleteSheet(old);
+
+  var src = { ss: ss, sheet: from.sheet, year: year, month: from.m }, a = parse_(src), aStat = stats_(a);
+  var sheet = ss.insertSheet(MAKING, from.sheet.getIndex(), { template: from.sheet });
+  try {
+    sheet.showSheet();
+    var ctx = { ss: ss, sheet: sheet, year: year, month: month };
+    // 保留的列：每個帳戶一列「上月餘額」、一列「薪資收入」，都只留名稱不留金額
+    var keep = {}, seen = {};
+    a.records.forEach(function (r) {
+      var k = r.kind === 'opening' ? 'o' + r.account.toLowerCase() : r.section === 'income' && r.category === '薪資收入' ? 'salary' : '';
+      if (k && !seen[k]) seen[k] = keep[r.row] = r;
+    });
+    ['income', 'available', 'expense'].forEach(function (sec) {
+      // 支出一直清到統計區前面，範圍外的殘留也一起清
+      var z = sec === 'expense' ? { first: a.expense.first, last: a.stat - 1 } : a[sec];
+      sheet.getRange(z.first, 1, z.last - z.first + 1, 6).clearNote();
+      for (var r = z.first; r <= z.last; r++) if (!keep[r] && !blankRow_(a, r)) sheet.getRange(r, 1, 1, 6).clearContent();
+    });
+    var first = true;
+    Object.keys(keep).map(Number).sort(function (x, y) { return x - y; }).forEach(function (row) {
+      var r = keep[row];
+      sheet.getRange(row, 1).clearContent(); sheet.getRange(row, 5, 1, 2).clearContent();
+      if (r.kind !== 'opening') {
+        var last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+        var day = r.date && !r.dateMismatch ? Math.min(+r.date.slice(8), last) : 1;
+        writeDate_(ctx, row, year + '-' + pad_(month) + '-' + pad_(day));
+      } else if (first) { first = false; writeDate_(ctx, row, year + '-' + pad_(month) + '-01'); }
+    });
+    for (var r = 1; r <= a.n; r++) for (var c = 1; c <= 7; c++) {
+      var input = ['income', 'available', 'expense'].some(function (s) { return r >= a[s].first && r <= a[s].last; });
+      if (input) continue;
+      var f = a.fx[r - 1][c - 1], t = String(a.val[r - 1][c - 1]);
+      if (f) {
+        // 直接扣掉某一筆支出的寫法（例如 -E30）只屬於舊的月份，新月份要拿掉
+        var g = f.replace(/([+-])\$?[A-G]\$?(\d+)(?![\d:(])/g, function (x, sign, n) { return +n >= a.expense.first && +n <= a.expense.last ? '' : x; });
+        if (g !== f) { sheet.getRange(r, c).setFormula(g); sheet.getRange(r, c).clearNote(); }
+      } else if (new RegExp('^\\s*' + from.m + '\\s*月').test(t)) sheet.getRange(r, c).setValue(t.replace(/^\s*\d+\s*月/, month + '月'));
+    }
+
+    var b = parseAfter_(ctx), bStat = stats_(b), names = Object.keys(aStat.balances);
+    var ok = bStat.errors === 0 && close_(bStat.cash + bStat.card, 0) && b.records.every(function (x) { return x.amount === null; }) &&
+      names.join() === Object.keys(bStat.balances).join() && names.every(function (k) { return close_(bStat.balances[k], 0); }) &&
+      Object.keys(bStat.categories).every(function (k) { return close_(bStat.categories[k], 0); }) &&
+      a.expense.first === b.expense.first && a.expense.last === b.expense.last;
+    if (!ok) fail_('VERIFY', '用 ' + from.m + ' 月複製出來的數字沒有歸零，已經取消，原本的月份沒有變。請在試算表手動建立。');
+    sheet.setName(month + '月');
+    SpreadsheetApp.flush();
+  } catch (err) {
+    try { ss.deleteSheet(sheet); SpreadsheetApp.flush(); } catch (e) { /* 刪不掉也不影響其他月份，下次建立時會再清 */ }
+    throw err;
+  }
+  return done;
+}
+function blankRow_(p, r) { return !p.text[r - 1].slice(0, 6).join('').trim() && !p.fx[r - 1].slice(0, 6).join(''); }
 
 function setExcluded_(req) {
   var ctx = openMonth_(req.year, req.month), r = locate_(parse_(ctx), req);

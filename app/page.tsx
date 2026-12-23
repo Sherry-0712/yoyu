@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { markOpen } from '@/components/BookCover';
+import { NewMonth } from '@/components/NewMonth';
 import { OpeningCard, OpeningLink } from '@/components/Opening';
 import { RecordRow } from '@/components/RecordRow';
 import { RecordSheet } from '@/components/RecordSheet';
@@ -22,7 +23,7 @@ export default function Home() {
   const d = today(), t = splitDate(d), theme = THEMES[t.m];
   // 首頁固定看今天所在的月份
   const hasNow = periods.some((p) => p.year === t.y && p.months.includes(t.m));
-  useEffect(() => { if (hasNow && (year !== t.y || month !== t.m)) go(t.y, t.m); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (hasNow && (year !== t.y || month !== t.m)) go(t.y, t.m); }, [hasNow]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = view && sums(view.records);
   const spent = new Set(view?.records.filter((r) => r.kind === 'expense').map((r) => r.date));
   const monday = addDays(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));
@@ -39,6 +40,7 @@ export default function Home() {
         <img className="stamp" src={stampOf(t.m)} alt={`${t.m} 月主題：${theme.name}`} width={78} height={78} /></header>
       <SyncState />
       <Notices />
+      <NewMonth />
       <section className="card diary">
         <i className="tape" style={{ background: theme.soft }} />
         <div className="talk"><div className="frame"><Yuyu size={116} bust pose={pose} src={fit.id === 'base' ? undefined : spent.has(d) ? fit.play : fit.stand} /></div><div><p className="bubble">{say}</p><Link href="/world" className="name">{nameOf(diary)}　Lv. {levelOf(xpOf(g)).lv}</Link></div></div>
