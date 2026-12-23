@@ -8,7 +8,7 @@ const keyOf = (y: number, m: number) => `${y}-${m}`;
 export const markOpen = (y: number, m: number) => { opened.add(keyOf(y, m)); };
 /** 夜空有月亮、煙火的封面，標籤改成直式才不會蓋到 */
 const TALL = [8, 10];
-const TIME = { open: 620, close: 700 };
+const TIME = { open: 1020, close: 700 };
 
 export function useBook(year: number, month: number) {
   const key = keyOf(year, month), [turn, setTurn] = useState<{ key: string; to: 'open' | 'close' } | null>(null);
