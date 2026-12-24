@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { SyncState } from '@/components/ui';
 import { fmt, shortDate } from '@/lib/finance';
@@ -14,6 +15,7 @@ export default function Settings() {
       <SyncState />
       {error && <p className="notice">{error}</p>}
       <button className="btn line wide-btn" disabled={loading} onClick={refresh}>{loading ? '更新中' : '重新整理'}</button>
+      <Link href="/auto" className="btn line wide-btn as">自動扣款設定</Link>
       <p className="fine">App 開著時每分鐘會檢查一次試算表。</p>
       {!!ops.length && <section><h2>還沒完成的</h2>{ops.map((o) => (
         <div key={o.opId} className="card op"><div className="line"><b>{o.label}</b><span className={o.state === 'failed' || o.state === 'conflict' ? 'c-over' : ''}>{STATE[o.state]}</span></div>

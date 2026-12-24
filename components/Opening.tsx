@@ -1,21 +1,16 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fmt, keyOf, prevMonth } from '@/lib/finance';
 import { useStore } from '@/lib/store';
 import type { Patch } from '@/lib/types';
 import { Sheet } from './ui';
+import { useMonths } from './useMonths';
 
 const KEY = 'meta:opening';
-/** 這次打開 App 已經去拿過的上個月 */
-const asked = new Set<string>();
-
 /** 上個月底的餘額。帶入時會記下當時的數字，之後補記上個月的帳才知道有沒有變。 */
 function usePrev() {
-  const { year, month, periods, peek, fetchMonth, diary, ready } = useStore();
-  const p = prevMonth(year, month), has = periods.some((x) => x.year === p.y && x.months.includes(p.m)), k = keyOf(p.y, p.m);
-  useEffect(() => { if (ready && has && !asked.has(k)) { asked.add(k); fetchMonth(p.y, p.m).then((ok) => { if (!ok) asked.delete(k); }); } }, [ready, has, k]); // eslint-disable-line react-hooks/exhaustive-deps
-  const view = has ? peek(p.y, p.m) : null;
+  const { year, month, diary } = useStore(), p = prevMonth(year, month), view = useMonths([p]).views[0] ?? null;
   return { month: p.m, left: view?.balances ?? null, noted: diary[KEY]?.[keyOf(year, month)] as Record<string, number> | undefined };
 }
 

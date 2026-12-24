@@ -44,8 +44,12 @@ function checkAll() {
   });
 }
 
-/** 立刻備份一次（每天凌晨也會自動執行）。 */
+/** 立刻備份一次（每天凌晨也會自動執行）。備份之後會順便寫入到期的自動扣款。 */
 function dailyBackup() {
+  try { backup_(); } finally { runAuto_(); }
+}
+
+function backup_() {
   var folder = folder_();
   var it = folder.getFoldersByName(BACKUP_FOLDER);
   var target = it.hasNext() ? it.next() : folder.createFolder(BACKUP_FOLDER);
@@ -112,6 +116,7 @@ function dispatch_(req) {
     case 'setOpening': return write_(req, setOpening_);
     case 'createMonth': return write_(req, createMonth_);
     case 'saveDiary': return saveDiary_(req);
+    case 'runAuto': return runAuto_();
   }
   fail_('BAD_REQUEST', '不支援的動作');
 }
@@ -316,7 +321,7 @@ function monthView_(ctx, p) {
       return { id: r.id, row: r.row, section: r.section, kind: r.kind, date: r.date, item: r.item, category: r.category,
         account: r.account, amount: r.amount, note: r.note, dateMismatch: r.dateMismatch, formula: r.formula, excluded: !!ex[r.id] };
     }),
-    balances: st.balances, opening: openings_(p, st), budgets: st.budgets, sheetExpense: st.cash + st.card,
+    auto: true, balances: st.balances, opening: openings_(p, st), budgets: st.budgets, sheetExpense: st.cash + st.card,
     options: options_(ctx, p), warnings: p.warnings
   };
   view.rev = hash_(JSON.stringify(view));
@@ -909,9 +914,10 @@ function putExclusion_(year, month, id, on) {
  *   month:2026-12    月回顧的一句話      year:2026  年回顧的一句話
  *   wish:編號        一個願望和存入紀錄   meta:stickers  已收集的貼紙
  *   meta:game        柚柚的經驗值、衣服、成就   meta:room   房間佈置
+ *   meta:auto        自動扣款的設定             meta:autolog  每個設定寫到哪一天
  */
 
-var DIARY_KEY = /^(day:20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])|month:20\d{2}-(0[1-9]|1[0-2])|year:20\d{2}|wish:[\w-]{8,64}|meta:(stickers|game|room|opening))$/;
+var DIARY_KEY = /^(day:20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])|month:20\d{2}-(0[1-9]|1[0-2])|year:20\d{2}|wish:[\w-]{8,64}|meta:(stickers|game|room|opening|auto|autolog))$/;
 
 function diarySheet_() {
   var ss = dataBook_(), sh = ss.getSheetByName('diary');
@@ -935,6 +941,66 @@ function withDiary_(req, out) {
   rows.forEach(function (v) { if (v[0]) try { items[v[0]] = JSON.parse(v[1]); } catch (e) { /* 被手動改壞的列略過，不影響其他天 */ } });
   out.diary = { rev: rev, items: items };
   return out;
+}
+
+/* ───────────── 自動扣款 ─────────────
+ * 設定存在手帳資料，寫入走和 App 一樣的「新增紀錄」，所以同樣會核對統計。
+ * 操作編號固定是「設定＋日期」，每天排程和 App 同時執行也只會寫一筆。
+ */
+
+function readItem_(key) {
+  var hit = diaryRows_(diarySheet_()).filter(function (v) { return v[0] === key; })[0];
+  try { return hit ? JSON.parse(hit[1]) : {}; } catch (e) { return {}; }
+}
+function daysOf_(ymd) { return Math.round(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8)) / 86400000); }
+
+/** 從第一次扣款日開始，每 1／3／12 個月一次；沒有 31 號的月份用最後一天。 */
+function dues_(rule, after, until) {
+  var y = +rule.start.slice(0, 4), m = +rule.start.slice(5, 7) - 1, d = +rule.start.slice(8), out = [];
+  for (var i = 0; i < 1200; i += rule.every) {
+    var last = new Date(Date.UTC(y, m + i + 1, 0));
+    var day = last.getUTCFullYear() + '-' + pad_(last.getUTCMonth() + 1) + '-' + pad_(Math.min(d, last.getUTCDate()));
+    if (day > until) break;
+    if (day > after) out.push(day);
+  }
+  return out;
+}
+
+function runAuto_() {
+  var today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
+  var rules = readItem_('meta:auto'), log = readItem_('meta:autolog'), patch = {}, months = {}, ok = /^20\d{2}-\d{2}-\d{2}$/;
+  Object.keys(rules).forEach(function (id) {
+    var r = rules[id], seen = log[id] || {};
+    if (!r || r.off || !/^[\w-]{4,24}$/.test(id) || !ok.test(r.start) || !ok.test(r.since) || [1, 3, 12].indexOf(r.every) < 0) return;
+    // since：設定（或重新開啟）的那天。更早的日期不補，避免和自己記過的重複
+    var before = Utilities.formatDate(new Date((daysOf_(r.since) - 1) * 86400000), 'UTC', 'yyyy-MM-dd');
+    var after = seen.last && seen.last > before ? seen.last : before;
+    var note = function (o) { patch[id] = Object.assign(patch[id] || {}, o); };
+    dues_(r, after, today).slice(0, 24).every(function (day) {
+      var y = +day.slice(0, 4), m = +day.slice(5, 7);
+      var rec = { section: 'expense', date: day, item: r.item, category: r.cat, account: r.acct, amount: r.amount, note: r.note || '' };
+      try {
+        rec = clean_(rec);
+        var opId = 'auto-' + id + '-' + day;
+        // 前後 3 天已經有同品項、同付款、同金額的紀錄，就當作自己記過了
+        var mine = !findOp_(dataBook_().getSheetByName('log'), opId) && parse_(openMonth_(y, m)).records.some(function (x) {
+          return x.kind === 'expense' && x.date && x.item === rec.item && x.account === rec.account && x.amount === rec.amount && Math.abs(daysOf_(x.date) - daysOf_(day)) <= 3;
+        });
+        if (!mine) write_({ action: 'addRecord', opId: opId, year: y, month: m, record: rec }, addRecord_).months.forEach(function (v) { months[v.year + '-' + v.month] = v; });
+        note({ last: day, mine: mine ? true : null, err: null });
+        return true;
+      } catch (e) {
+        // 還沒有分頁、試算表忙碌等等：記下原因，下次再試
+        note({ err: String(e && e.message || e).slice(0, 120) });
+        return false;
+      }
+    });
+  });
+  Object.keys(patch).forEach(function (id) { var a = log[id] || {}, b = patch[id]; if ((a.err || null) === (b.err || null) && b.last === undefined) delete patch[id]; });
+  // 設定已經刪除的，紀錄也一起清掉
+  Object.keys(log).forEach(function (id) { if (!rules[id]) patch[id] = null; });
+  if (Object.keys(patch).length) log = saveDiary_({ key: 'meta:autolog', patch: patch }).item || {};
+  return { id: null, warning: null, months: Object.keys(months).map(function (k) { return months[k]; }), key: 'meta:autolog', item: Object.keys(log).length ? log : null };
 }
 
 /** 只改有送來的欄位，所以手機和電腦分別改不同欄位時不會互相蓋掉。重送同一次結果相同。 */

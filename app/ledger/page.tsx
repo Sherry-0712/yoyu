@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { RecordRow } from '@/components/RecordRow';
@@ -33,6 +34,7 @@ export default function Ledger() {
       </div>
       <div className="chips" role="group" aria-label="篩選類型">{KINDS.map(([k, t]) => <button key={k} aria-pressed={kind === k} onClick={() => { setKind(k); setCat(''); }}>{t}</button>)}
         <select aria-label="篩選分類" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">所有分類</option>{cats.map((c) => <option key={c}>{c}</option>)}</select></div>
+      <Link href="/auto" className="link autolink">自動扣款設定</Link>
       {filtered && <p className="fine">找到 {list.length} 筆{total.expense ? `，支出 ${fmt(total.expense)}` : ''}{total.income ? `，收入 ${fmt(total.income)}` : ''}{total.other ? `，其他入帳 ${fmt(total.other)}` : ''}</p>}
       <div className="days">
         {days.map(([d, rs]) => { const e = sums(rs).expense; return (

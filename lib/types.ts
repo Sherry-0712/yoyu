@@ -18,6 +18,8 @@ export interface OpeningChange { account: string; amount: number | null; was: nu
 export interface MonthView {
   /** Google 端是舊版時沒有 */
   opening?: Opening[];
+  /** Google 端支援自動扣款 */
+  auto?: boolean;
   year: number; month: number; records: Rec[]; balances: Record<string, number>; budgets: Budget[];
   sheetExpense: number; options: Options; warnings: string[]; rev: string;
 }
@@ -28,7 +30,7 @@ export interface MonthSum {
 }
 export interface YearView { year: number; months: MonthSum[] }
 
-export type Action = 'addRecord' | 'updateRecord' | 'deleteRecord' | 'setExcluded' | 'setOpening' | 'createMonth' | 'undo' | 'saveDiary';
+export type Action = 'addRecord' | 'updateRecord' | 'deleteRecord' | 'setExcluded' | 'setOpening' | 'createMonth' | 'runAuto' | 'undo' | 'saveDiary';
 export interface Op {
   opId: string; action: Action; label: string; at: number;
   body: {

@@ -7,6 +7,7 @@ import { gameOf, wearing } from '@/lib/game';
 import { useStore } from '@/lib/store';
 import { EntrySheet } from './EntrySheet';
 import { Icon } from './icons';
+import { AutoRun } from './AutoRun';
 import { Collector } from './Collector';
 import { Toast, Yuyu } from './ui';
 
@@ -31,7 +32,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </nav>
       <main className="main">{ready ? children : null}</main>
       {add && <EntrySheet start={add.kind} on={add.on} onClose={() => setAdd(null)} />}
-      {ready && <Collector />}
+      {ready && <><Collector /><AutoRun /></>}
       <Toast />
     </div>
   );

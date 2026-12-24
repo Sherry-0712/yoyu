@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { markOpen } from '@/components/BookCover';
+import { BudgetCard, CardBills } from '@/components/HomeMoney';
 import { NewMonth } from '@/components/NewMonth';
 import { OpeningCard, OpeningLink } from '@/components/Opening';
 import { RecordRow } from '@/components/RecordRow';
@@ -55,6 +56,8 @@ export default function Home() {
       {!!view && !!Object.keys(view.balances).length && <section className="card purse"><div className="line"><h2>目前餘額</h2><OpeningLink /></div>
         <dl>{Object.entries(view.balances).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v < 0 ? 'c-out' : undefined}>{fmt(v)}</dd></div>)}</dl>
         {!!ops.length && <p className="fine">還有 {ops.length} 筆沒同步，同步後會更新餘額。</p>}</section>}
+      <BudgetCard />
+      <CardBills />
       <section className="card weekbox"><span>這週記了 {n} 天</span><div className="dots">{week.map((x) => <i key={x} className={spent.has(x) ? 'on' : x > d ? 'later' : ''} title={x}><span>{weekday(x)}</span></i>)}</div></section>
       <div className="two tiles">
         <Link href="/calendar" className="card" onClick={() => markOpen(t.y, t.m)}><small>今天的小記</small><span>{page.note || page.event || '寫一句話、貼張貼紙'}</span></Link>

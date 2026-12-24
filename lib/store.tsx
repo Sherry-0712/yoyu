@@ -35,7 +35,7 @@ interface Store {
   save(draft: Draft, editing?: Rec): string | null; remove(r: Rec): string | null; exclude(r: Rec, on: boolean): void;
   /** 其他月份的內容（不切換畫面）；還沒載入過就先給 null */
   peek(y: number, m: number): MonthView | null; fetchMonth(y: number, m: number): Promise<boolean>;
-  saveOpening(changes: OpeningChange[]): void; createMonth(y: number, m: number): void;
+  saveOpening(changes: OpeningChange[]): void; createMonth(y: number, m: number): void; runAuto(): void;
   undo(opId: string): void; retry(opId: string): void; discard(opId: string): void; keepMine(opId: string): void;
   /** 目前載入過的月份裡，所有有記帳的日期 */
   recorded: Set<string>; allYears: YearView[];
@@ -141,7 +141,7 @@ export function Provider({ children }: { children: ReactNode }) {
         let done = s.done, { diary, diaryRev } = s;
         if (r.key) { diary = { ...diary }; if (r.item) diary[r.key] = r.item; else delete diary[r.key]; diaryRev = ''; }
         if (op.action === 'undo') done = done.map((d) => (d.opId === op.body.targetOpId ? { ...d, undone: true } : d));
-        else if (op.action !== 'setExcluded' && op.action !== 'saveDiary' && op.action !== 'createMonth') done = [{ opId: op.opId, label: op.label, at: Date.now(), year: op.body.toYear ?? op.body.year, month: op.body.toMonth ?? op.body.month }, ...done].slice(0, 30);
+        else if (op.action !== 'setExcluded' && op.action !== 'saveDiary' && op.action !== 'createMonth' && op.action !== 'runAuto') done = [{ opId: op.opId, label: op.label, at: Date.now(), year: op.body.toYear ?? op.body.year, month: op.body.toMonth ?? op.body.month }, ...done].slice(0, 30);
         return { ...s, periods: r.periods ?? s.periods, months, ops, done, diary, diaryRev, lastSync: Date.now() };
       });
       if (r.warning) setError(r.warning);
@@ -262,6 +262,7 @@ export function Provider({ children }: { children: ReactNode }) {
         setToast({ text: '存好了', undo: () => undo(id) });
       },
       createMonth: (y, m) => { if (!ref.current.ops.some((o) => o.action === 'createMonth')) push('createMonth', `建立 ${y} 年 ${m} 月分頁`, { year: y, month: m }); },
+      runAuto: () => { if (!ref.current.ops.some((o) => o.action === 'runAuto' && o.state === 'wait')) push('runAuto', '自動扣款', { year: cur.y, month: cur.m }); },
       exclude: (r, on) => { push('setExcluded', '預算標記', { year: cur.y, month: cur.m, id: r.id, row: r.row, excluded: on }); },
       undo,
       retry: (id) => { patchOp(id, { state: 'wait', tries: 0, nextAt: 0, error: undefined }); setTimeout(pump, 0); },
