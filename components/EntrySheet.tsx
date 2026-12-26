@@ -2,10 +2,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CATEGORY_COLOR } from '@/config/assets';
 import { prevMonth, SRC_OPENING, SRC_OTHER, today } from '@/lib/finance';
+import { addLater, dropLater, isLater, markOf, PLAN_CARD, planToday } from '@/lib/plan';
 import { useStore } from '@/lib/store';
 import type { Draft, Rec, Section } from '@/lib/types';
 import { Icon } from './icons';
-import { PLAN_CARD, PlanAsk, planToday } from './PlanAsk';
+import { PlanAsk } from './PlanAsk';
 import { Sheet } from './ui';
 
 type Kind = 'expense' | 'income' | 'other';
@@ -34,7 +35,8 @@ export function EntrySheet({ editing, start = 'expense', on, onClose }: { editin
   const account = accounts.includes(acct) || (editing && acct === editing.account && acct) ? acct : (remember.get(kind) && accounts.includes(remember.get(kind)!) ? remember.get(kind)! : accounts[0]);
   const locked = !!editing?.formula;
   // 記今天的支出、而且一打開就帶入這張卡：當天還沒回答過才問。自己選到這張卡：只要今天還沒切就問。
-  const [ask, setAsk] = useState(false);
+  // later：按了「晚點再說」，存檔後那筆帳目旁邊會留提醒
+  const [ask, setAsk] = useState(false), [later, setLater] = useState(() => !!editing && isLater(markOf(editing)));
   const preset = !editing && kind === 'expense' && account === PLAN_CARD && date === today();
   useEffect(() => { if (preset && !planToday()) setAsk(true); }, [preset]);
   const pickAcct = (a: string) => { setAcct(a); if (kind === 'expense' && a === PLAN_CARD && planToday() !== 'yes') setAsk(true); };
@@ -59,6 +61,8 @@ export function EntrySheet({ editing, start = 'expense', on, onClose }: { editin
     const draft: Draft = { section: editing && editing.kind === 'other' && kind === 'other' ? editing.section : SECTION[kind], date, item: item.trim() || category, category, account, amount: n, note: note.trim() };
     const bad = save(draft, editing);
     if (bad) return setMsg(bad);
+    if (editing) dropLater(markOf(editing));
+    if (later && kind === 'expense' && account === PLAN_CARD) addLater(markOf(draft));
     remember.set(kind, account); onClose();
   };
 
@@ -85,7 +89,7 @@ export function EntrySheet({ editing, start = 'expense', on, onClose }: { editin
         <p className="msg" role="alert">{msg}</p>
         <button className="btn big">{editing ? '儲存修改' : '儲存'}</button>
       </form>
-      {ask && <PlanAsk onDone={() => setAsk(false)} />}
+      {ask && <PlanAsk onDone={(a) => { setAsk(false); setLater(a === 'later'); }} />}
     </Sheet>
   );
 }
